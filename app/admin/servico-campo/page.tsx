@@ -200,8 +200,8 @@ export default function ServicoCampoPage() {
     local?: string | null,
   ) {
     const existente = campoSemana.find(c => c.dia_semana === dia && c.mes === mesSemana.valor)
-    const tipoLocalFinal = periodo === "tarde" ? localTipo ?? existente?.local_tipo ?? null : null
-    const localFinal = periodo === "tarde" ? (local !== undefined ? local : existente?.local ?? null) : null
+    const tipoLocalFinal = localTipo ?? existente?.local_tipo ?? null
+    const localFinal = local !== undefined ? local : existente?.local ?? null
 
     // Dados para salvar - omitindo 'data' pois não é necessário para Durante a Semana
     const dados = {
@@ -489,48 +489,46 @@ export default function ServicoCampoPage() {
                             className="w-20 bg-zinc-800/50 border-zinc-700 text-center text-sm"
                           />
                         </div>
-                        {registro?.periodo === "tarde" && (
-                          <div className="flex w-full flex-col gap-2 sm:w-56">
-                            <Select
-                              value={registro.local_tipo ?? ""}
-                              onValueChange={(value) => salvarCampoSemana(
+                        <div className="flex w-full flex-col gap-2 sm:w-48">
+                          <Select
+                            value={registro?.local_tipo ?? ""}
+                            onValueChange={(value) => salvarCampoSemana(
+                              dia.value,
+                              registro?.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
+                              registro?.periodo || "manha",
+                              registro?.horario || "8:45",
+                              value as "salao" | "outro",
+                              value === "salao" ? null : registro?.local ?? "",
+                            )}
+                          >
+                            <SelectTrigger aria-label={`Local da saída de campo ${dia.label}`} className="bg-zinc-800/50 border-zinc-700">
+                              <SelectValue placeholder="Local da saída" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="salao">Salão do Reino</SelectItem>
+                              <SelectItem value="outro">Digitar outro local</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {registro?.local_tipo === "outro" && (
+                            <Input
+                              value={registro.local ?? ""}
+                              onChange={(e) => setCampoSemana(prev => prev.map(c =>
+                                c.dia_semana === dia.value ? { ...c, local: e.target.value } : c
+                              ))}
+                              onBlur={(e) => salvarCampoSemana(
                                 dia.value,
                                 registro.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
-                                "tarde",
+                                registro.periodo || "manha",
                                 registro.horario || "8:45",
-                                value as "salao" | "outro",
-                                value === "salao" ? null : registro.local ?? "",
+                                "outro",
+                                e.target.value,
                               )}
-                            >
-                              <SelectTrigger aria-label={`Local do serviço de campo ${dia.label} à tarde`} className="bg-zinc-800/50 border-zinc-700">
-                                <SelectValue placeholder="Escolha o local" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="salao">Salão do Reino</SelectItem>
-                                <SelectItem value="outro">Digitar outro local</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            {registro.local_tipo === "outro" && (
-                              <Input
-                                value={registro.local ?? ""}
-                                onChange={(e) => setCampoSemana(prev => prev.map(c =>
-                                  c.dia_semana === dia.value ? { ...c, local: e.target.value } : c
-                                ))}
-                                onBlur={(e) => salvarCampoSemana(
-                                  dia.value,
-                                  registro.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
-                                  "tarde",
-                                  registro.horario || "8:45",
-                                  "outro",
-                                  e.target.value,
-                                )}
-                                placeholder="Digite o local"
-                                aria-label={`Outro local do serviço de campo ${dia.label} à tarde`}
-                                className="bg-zinc-800/50 border-zinc-700"
-                              />
-                            )}
-                          </div>
-                        )}
+                              placeholder="Digite o local"
+                              aria-label={`Outro local da saída de campo ${dia.label}`}
+                              className="bg-zinc-800/50 border-zinc-700"
+                            />
+                          )}
+                        </div>
                       </div>
                     )
                   })}
