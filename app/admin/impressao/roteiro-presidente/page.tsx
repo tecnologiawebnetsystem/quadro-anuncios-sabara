@@ -182,7 +182,7 @@ export default function ImpressaoRoteiroPresidentePage() {
         <PrintActionButtons
           printRef={printRef}
           documentTitle={`Roteiro do Presidente — ${nomesMes} ${anoAtual}`}
-          colorScheme="green"
+          colorScheme="emerald"
         />
       </div>
 

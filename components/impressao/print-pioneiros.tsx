@@ -6,13 +6,8 @@ export interface PioneiroImpressao {
   id: string
   nome: string
   telefone: string | null
-  email: string | null
-  endereco: string | null
-  data_batismo: string | null
-  data_nascimento: string | null
   anciao: boolean
   servo_ministerial: boolean
-  grupo_nome: string | null
 }
 
 interface PrintPioneirosProps {
