@@ -16,6 +16,8 @@ interface CampoSemana {
   dirigente_nome: string
   periodo: string
   horario: string
+  local_tipo: "salao" | "outro" | null
+  local: string | null
 }
 
 interface CampoCartas {
@@ -35,6 +37,8 @@ interface CampoSabado {
   mes: string
   periodo: string
   horario: string
+  local_tipo: "salao" | "outro" | null
+  local: string | null
   dirigente_nome: string
 }
 
@@ -226,6 +230,11 @@ export default function ConsultaServicoCampoPage() {
                           }`}>
                             {item.periodo === "manha" ? "Manhã" : "Tarde"} {item.horario}
                           </span>
+                          {item.periodo === "tarde" && (item.local_tipo || item.local) && (
+                            <div className="mt-1 text-xs text-zinc-400">
+                              {item.local_tipo === "salao" ? "Salão do Reino" : item.local || "Local não informado"}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -344,6 +353,11 @@ export default function ConsultaServicoCampoPage() {
                       <div key={item.id} className="p-3 rounded-lg bg-zinc-800/50 text-center">
                         <div className="text-xs text-zinc-400 mb-1">{formatarData(item.data)} - {item.horario}</div>
                         <div className="text-sm font-medium text-white">{item.dirigente_nome}</div>
+                        {(item.local_tipo || item.local) && (
+                          <div className="mt-1 text-xs text-zinc-400">
+                            {item.local_tipo === "salao" ? "Salão do Reino" : item.local}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

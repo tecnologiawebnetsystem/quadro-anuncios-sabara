@@ -22,6 +22,8 @@ interface CampoSemana {
   dirigente_nome: string
   periodo: string
   horario: string
+  local_tipo: "salao" | "outro" | null
+  local: string | null
   ativo: boolean
 }
 
@@ -44,6 +46,8 @@ interface CampoSabado {
   mes: string
   periodo: string
   horario: string
+  local_tipo: "salao" | "outro" | null
+  local: string | null
   dirigente_id: string | null
   dirigente_nome: string
 }
@@ -187,8 +191,17 @@ export default function ServicoCampoPage() {
   }, [erroAoCarregar])
 
   // Salvar campo durante a semana
-  async function salvarCampoSemana(dia: string, publicador: Publicador | null, periodo: string, horario: string) {
+  async function salvarCampoSemana(
+    dia: string,
+    publicador: Publicador | null,
+    periodo: string,
+    horario: string,
+    localTipo?: "salao" | "outro" | null,
+    local?: string | null,
+  ) {
     const existente = campoSemana.find(c => c.dia_semana === dia && c.mes === mesSemana.valor)
+    const tipoLocalFinal = periodo === "tarde" ? localTipo ?? existente?.local_tipo ?? null : null
+    const localFinal = periodo === "tarde" ? (local !== undefined ? local : existente?.local ?? null) : null
 
     // Dados para salvar - omitindo 'data' pois não é necessário para Durante a Semana
     const dados = {
@@ -198,6 +211,8 @@ export default function ServicoCampoPage() {
       dirigente_nome: publicador?.nome || "",
       periodo,
       horario,
+      local_tipo: tipoLocalFinal,
+      local: tipoLocalFinal === "outro" ? localFinal : null,
       ativo: true,
     }
 
@@ -249,15 +264,26 @@ export default function ServicoCampoPage() {
   }
 
   // Salvar dirigente de sábado
-  async function salvarSabado(data: string, periodo: string, publicador: Publicador | null, horario?: string) {
+  async function salvarSabado(
+    data: string,
+    periodo: string,
+    publicador: Publicador | null,
+    horario?: string,
+    localTipo?: "salao" | "outro" | null,
+    local?: string | null,
+  ) {
     const existente = campoSabado.find(c => c.data === data && c.periodo === periodo)
     const horarioFinal = horario || existente?.horario || (periodo === "manha" ? "8:45" : "16:45")
+    const tipoLocalFinal = periodo === "tarde" ? localTipo ?? existente?.local_tipo ?? null : null
+    const localFinal = periodo === "tarde" ? (local !== undefined ? local : existente?.local ?? null) : null
 
     const dados: Partial<CampoSabado> = {
       data,
       mes: mesAtual.valor,
       periodo,
       horario: horarioFinal,
+      local_tipo: tipoLocalFinal,
+      local: tipoLocalFinal === "outro" ? localFinal : null,
       dirigente_id: publicador?.id || null,
       dirigente_nome: publicador?.nome || "",
     }
@@ -463,6 +489,48 @@ export default function ServicoCampoPage() {
                             className="w-20 bg-zinc-800/50 border-zinc-700 text-center text-sm"
                           />
                         </div>
+                        {registro?.periodo === "tarde" && (
+                          <div className="flex w-full flex-col gap-2 sm:w-56">
+                            <Select
+                              value={registro.local_tipo ?? ""}
+                              onValueChange={(value) => salvarCampoSemana(
+                                dia.value,
+                                registro.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
+                                "tarde",
+                                registro.horario || "8:45",
+                                value as "salao" | "outro",
+                                value === "salao" ? null : registro.local ?? "",
+                              )}
+                            >
+                              <SelectTrigger aria-label={`Local do serviço de campo ${dia.label} à tarde`} className="bg-zinc-800/50 border-zinc-700">
+                                <SelectValue placeholder="Escolha o local" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="salao">Salão do Reino</SelectItem>
+                                <SelectItem value="outro">Digitar outro local</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {registro.local_tipo === "outro" && (
+                              <Input
+                                value={registro.local ?? ""}
+                                onChange={(e) => setCampoSemana(prev => prev.map(c =>
+                                  c.dia_semana === dia.value ? { ...c, local: e.target.value } : c
+                                ))}
+                                onBlur={(e) => salvarCampoSemana(
+                                  dia.value,
+                                  registro.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
+                                  "tarde",
+                                  registro.horario || "8:45",
+                                  "outro",
+                                  e.target.value,
+                                )}
+                                placeholder="Digite o local"
+                                aria-label={`Outro local do serviço de campo ${dia.label} à tarde`}
+                                className="bg-zinc-800/50 border-zinc-700"
+                              />
+                            )}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -654,6 +722,44 @@ export default function ServicoCampoPage() {
                           placeholder="Dirigente..."
                           className="w-full"
                         />
+                        <Select
+                          value={registro?.local_tipo ?? ""}
+                          onValueChange={(value) => salvarSabado(
+                            data,
+                            "tarde",
+                            registro?.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
+                            registro?.horario || "16:45",
+                            value as "salao" | "outro",
+                            value === "salao" ? null : registro?.local ?? "",
+                          )}
+                        >
+                          <SelectTrigger aria-label={`Local do serviço de campo de ${formatarData(data)} à tarde`} className="bg-zinc-800/50 border-zinc-700">
+                            <SelectValue placeholder="Escolha o local" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="salao">Salão do Reino</SelectItem>
+                            <SelectItem value="outro">Digitar outro local</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        {registro?.local_tipo === "outro" && (
+                          <Input
+                            value={registro.local ?? ""}
+                            onChange={(e) => setCampoSabado(prev => prev.map(c =>
+                              c.data === data && c.periodo === "tarde" ? { ...c, local: e.target.value } : c
+                            ))}
+                            onBlur={(e) => salvarSabado(
+                              data,
+                              "tarde",
+                              registro.dirigente_id ? { id: registro.dirigente_id, nome: registro.dirigente_nome } as Publicador : null,
+                              registro.horario || "16:45",
+                              "outro",
+                              e.target.value,
+                            )}
+                            placeholder="Digite o local"
+                            aria-label={`Outro local do serviço de campo de ${formatarData(data)} à tarde`}
+                            className="bg-zinc-800/50 border-zinc-700"
+                          />
+                        )}
                       </div>
                     )
                   })}

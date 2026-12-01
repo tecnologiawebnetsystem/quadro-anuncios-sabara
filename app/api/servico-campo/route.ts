@@ -10,9 +10,9 @@ const tabelas = {
 
 type TipoCampo = keyof typeof tabelas
 const camposPermitidos: Record<TipoCampo, string[]> = {
-  semana: ["mes", "dia_semana", "dirigente_id", "dirigente_nome", "periodo", "horario", "ativo"],
+  semana: ["mes", "dia_semana", "dirigente_id", "dirigente_nome", "periodo", "horario", "local_tipo", "local", "ativo"],
   cartas: ["data", "mes", "dia_semana", "descricao", "periodo", "horario", "responsavel_id", "responsavel_nome", "ativo"],
-  sabado: ["data", "mes", "periodo", "horario", "dirigente_id", "dirigente_nome"],
+  sabado: ["data", "mes", "periodo", "horario", "local_tipo", "local", "dirigente_id", "dirigente_nome"],
   domingo: ["data", "mes", "horario", "dirigente_id", "dirigente_nome", "motivo", "tipo"],
 }
 
