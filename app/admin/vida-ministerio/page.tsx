@@ -129,6 +129,32 @@ export default function AdminVidaMinisterioPage() {
   const [publicadores, setPublicadores] = useState<Publicador[]>([])
   const [canticos, setCanticos] = useState<{ id: string; numero: number; descricao: string }[]>([])
   const [semanaAtiva, setSemanaAtiva] = useState<string | null>(null)
+  const filasSalvamentoRef = useRef(new Map<string, Promise<void>>())
+
+  const enfileirarSalvamento = (tipo: string, registroId: string, salvar: () => Promise<unknown>) => {
+    const chave = `${tipo}:${registroId}`
+    const filaAnterior = filasSalvamentoRef.current.get(chave) ?? Promise.resolve()
+    let proximaGravacao: Promise<void>
+
+    proximaGravacao = filaAnterior
+      .catch(() => undefined)
+      .then(async () => {
+        await salvar()
+      })
+      .catch((error) => {
+        console.error(`[v0] Erro ao salvar ${tipo}:`, error)
+        toast.error("Não foi possível salvar as alterações", {
+          description: error instanceof Error ? error.message : "Tente novamente.",
+        })
+      })
+      .then(() => {
+        if (filasSalvamentoRef.current.get(chave) === proximaGravacao) {
+          filasSalvamentoRef.current.delete(chave)
+        }
+      })
+
+    filasSalvamentoRef.current.set(chave, proximaGravacao)
+  }
 
   // Referência para impressão
   const printRef = useRef<HTMLDivElement>(null)
@@ -275,9 +301,11 @@ export default function AdminVidaMinisterioPage() {
     if (semanaAtiva === semanaId) setSemanaAtiva(semanas.find((semana) => semana.id !== semanaId)?.id ?? null)
   }
 
-  const atualizarSemana = async (semanaId: string, campo: string, valor: string | number | boolean | null) => {
-    await vidaMinisterioApi("POST", undefined, { acao: "atualizar-semana", id: semanaId, dados: { [campo]: valor } })
+  const atualizarSemana = (semanaId: string, campo: string, valor: string | number | boolean | null) => {
     setSemanas((atuais) => atuais.map((semana) => (semana.id === semanaId ? { ...semana, [campo]: valor } : semana)))
+    enfileirarSalvamento("semana", semanaId, () =>
+      vidaMinisterioApi("POST", undefined, { acao: "atualizar-semana", id: semanaId, dados: { [campo]: valor } })
+    )
   }
 
   // ─────────────────────────────────────────────
@@ -294,14 +322,18 @@ export default function AdminVidaMinisterioPage() {
     setPartes((atuais) => [...atuais, { ...novaParte, textos: [] }])
   }
 
-  const atualizarParte = async (parteId: string, campo: string, valor: unknown) => {
-    await vidaMinisterioApi("POST", undefined, { acao: "atualizar-parte", id: parteId, dados: { [campo]: valor } })
+  const atualizarParte = (parteId: string, campo: string, valor: unknown) => {
     setPartes((atuais) => atuais.map((parte) => (parte.id === parteId ? { ...parte, [campo]: valor } : parte)))
+    enfileirarSalvamento("parte", parteId, () =>
+      vidaMinisterioApi("POST", undefined, { acao: "atualizar-parte", id: parteId, dados: { [campo]: valor } })
+    )
   }
 
-  const atualizarParteLote = async (parteId: string, campos: Partial<Parte>) => {
-    await vidaMinisterioApi("POST", undefined, { acao: "atualizar-parte", id: parteId, dados: campos })
+  const atualizarParteLote = (parteId: string, campos: Partial<Parte>) => {
     setPartes((atuais) => atuais.map((parte) => (parte.id === parteId ? { ...parte, ...campos } : parte)))
+    enfileirarSalvamento("parte", parteId, () =>
+      vidaMinisterioApi("POST", undefined, { acao: "atualizar-parte", id: parteId, dados: campos })
+    )
   }
 
   const removerParte = async (parteId: string) => {
