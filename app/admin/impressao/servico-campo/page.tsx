@@ -15,6 +15,8 @@ interface CampoSemana {
   dirigente_nome: string
   periodo: string
   horario: string
+  local_tipo: "salao" | "outro" | null
+  local: string | null
 }
 
 interface CampoCartas {
@@ -34,6 +36,8 @@ interface CampoSabado {
   mes: string
   periodo: string
   horario: string
+  local_tipo: "salao" | "outro" | null
+  local: string | null
   dirigente_nome: string
 }
 
@@ -316,6 +320,7 @@ const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
                     <th style={cell({ backgroundColor: "#e5e7eb", fontWeight: "bold", width: "30%" })}>Dia</th>
                     <th style={cell({ backgroundColor: "#e5e7eb", fontWeight: "bold" })}>Dirigente</th>
                     <th style={cell({ backgroundColor: "#e5e7eb", fontWeight: "bold", width: "25%" })}>Horário</th>
+                    <th style={cell({ backgroundColor: "#e5e7eb", fontWeight: "bold", width: "25%" })}>Local</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -324,6 +329,7 @@ const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
                       <td style={cell({ fontWeight: "600" })}>{diasSemanaLabel[item.dia_semana]}</td>
                       <td style={cell({ fontSize: "14px", fontWeight: "500" })}>{item.dirigente_nome || "—"}</td>
                       <td style={cell({ textAlign: "center", fontWeight: "500" })}>{item.periodo === "manha" ? "Manhã" : "Tarde"} {item.horario}</td>
+                      <td style={cell({ textAlign: "center" })}>{item.periodo === "tarde" ? (item.local_tipo === "salao" ? "Salão do Reino" : item.local || "—") : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -414,6 +420,11 @@ const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
                   <tr>
                     {sabadosTarde.map(s => (
                       <td key={s.id} style={cell({ textAlign: "center", fontWeight: "600", fontSize: "15px", padding: "4px 10px" })}>{s.dirigente_nome || "—"}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    {sabadosTarde.map(s => (
+                      <td key={s.id} style={cell({ textAlign: "center", fontSize: "12px", color: "#555", padding: "3px 10px" })}>{s.local_tipo === "salao" ? "Salão do Reino" : s.local || "—"}</td>
                     ))}
                   </tr>
                 </tbody>
