@@ -163,15 +163,10 @@ export default function ReunioesPublicasPage() {
     campo: "presidente" | "leitor_sentinela",
     publicador: Publicador | null
   ) {
+    const existente = designacoes.find((item) => item.data === data)
+    const etapa = existente?.id ? "atualizar" : "inserir"
+
     try {
-      const { data: existente, error: erroBusca } = await supabase
-        .from("reuniao_publica_designacoes")
-        .select("*")
-        .eq("data", data)
-        .maybeSingle()
-
-      if (erroBusca) throw erroBusca
-
       const dadosBase: Partial<DesignacaoReuniao> = {
         data,
         mes: mesAtual.value,
@@ -181,19 +176,18 @@ export default function ReunioesPublicasPage() {
       }
 
       if (existente?.id) {
-        const { data: atualizado, error } = await supabase
+        const { error } = await supabase
           .from("reuniao_publica_designacoes")
           .update(dadosBase)
           .eq("id", existente.id)
-          .select()
-          .single()
 
         if (error) throw error
 
-        setDesignacoes((prev) => {
-          const semRegistro = prev.filter((item) => item.data !== data)
-          return [...semRegistro, atualizado].sort((a, b) => a.data.localeCompare(b.data))
-        })
+        setDesignacoes((prev) =>
+          prev.map((item) =>
+            item.id === existente.id ? { ...item, ...dadosBase } as DesignacaoReuniao : item
+          )
+        )
       } else {
         const novosDados: DesignacaoReuniao = {
           data,
@@ -228,6 +222,7 @@ export default function ReunioesPublicasPage() {
       const detalhes = {
         data,
         campo,
+        etapa,
         codigo: erroSupabase?.code,
         mensagem,
         detalhes: erroSupabase?.details,
