@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { SeletorPublicador, type Publicador } from "@/components/reuniao/seletor-publicador"
 import { toast } from "sonner"
-import { createClient } from "@/lib/supabase/client"
+import useSWR from "swr"
 
 // Tipos
 interface DesignacaoReuniao {
@@ -91,10 +91,26 @@ function formatarDataCurta(dataStr: string): string {
   return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
 }
 
+async function buscarDadosReuniao<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível carregar as reuniões")
+  return result as T
+}
+
+async function salvarRegistroReuniao<T>(entidade: "designacao" | "discurso" | "assistencia", dados: object, id?: string): Promise<T> {
+  const response = await fetch("/api/reunioes-publicas", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ entidade, dados, id }),
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível salvar")
+  return result as T
+}
+
 export default function ReunioesPublicasPage() {
   const [activeTab, setActiveTab] = useState("designacoes")
-  const [loading, setLoading] = useState(true)
-  const supabase = createClient()
   
   // Estados
   const [designacoes, setDesignacoes] = useState<DesignacaoReuniao[]>([])
@@ -105,57 +121,27 @@ export default function ReunioesPublicasPage() {
   const [mesAtualIndex, setMesAtualIndex] = useState(() => calcularIndiceMesAtual())
   const mesAtual = mesesDisponiveis[mesAtualIndex]
 
-  // Carregar dados quando mês mudar
+  const { data: dadosMes, error: erroCarregamento, isLoading: loading } = useSWR<{
+    designacoes: DesignacaoReuniao[]
+    discursos: DiscursoPublico[]
+    assistencia: AssistenciaReuniao[]
+  }>(
+    `/api/reunioes-publicas?mes=${encodeURIComponent(mesAtual.value)}`,
+    buscarDadosReuniao,
+  )
+
   useEffect(() => {
-    async function carregarDados() {
-      setLoading(true)
+    if (!dadosMes) return
+    setDesignacoes(dadosMes.designacoes)
+    setDiscursos(dadosMes.discursos)
+    setAssistencia(dadosMes.assistencia)
+  }, [dadosMes])
 
-      const [anoStr, mesStr] = mesAtual.value.split("-")
-      const ultimoDiaDoMes = new Date(Number(anoStr), Number(mesStr), 0).getDate()
-      const dataInicio = `${mesAtual.value}-01`
-      const dataFim = `${mesAtual.value}-${String(ultimoDiaDoMes).padStart(2, "0")}`
-
-      // Cada tabela tem seu próprio try/catch para não bloquear as outras
-      try {
-        const { data: designacoesData, error } = await supabase
-          .from("reuniao_publica_designacoes")
-          .select("*")
-          .eq("mes", mesAtual.value)
-          .gte("data", dataInicio)
-          .lte("data", dataFim)
-          .order("data", { ascending: true })
-        if (error) console.error("Erro designações:", error)
-        else setDesignacoes(designacoesData ?? [])
-      } catch (e) { console.error("Erro designações:", e) }
-
-      try {
-        const { data: discursosData, error } = await supabase
-          .from("discursos_publicos")
-          .select("*")
-          .gte("data", dataInicio)
-          .lte("data", dataFim)
-          .order("data", { ascending: true })
-        if (error) console.error("Erro discursos:", error)
-        else setDiscursos(discursosData ?? [])
-      } catch (e) { console.error("Erro discursos:", e) }
-
-      try {
-        const { data: assistenciaData, error } = await supabase
-          .from("assistencia_reunioes")
-          .select("*")
-          .eq("mes", mesAtual.value)
-          .gte("data", dataInicio)
-          .lte("data", dataFim)
-          .order("data", { ascending: true })
-        if (error) console.error("Erro assistência:", error)
-        else setAssistencia(assistenciaData ?? [])
-      } catch (e) { console.error("Erro assistência:", e) }
-
-      setLoading(false)
-    }
-
-    carregarDados()
-  }, [mesAtual.value])
+  useEffect(() => {
+    if (!erroCarregamento) return
+    console.error("Erro ao carregar reuniões públicas:", erroCarregamento)
+    toast.error("Não foi possível carregar os dados do mês")
+  }, [erroCarregamento])
 
   // Salvar designação (presidente e leitor)
   async function salvarDesignacao(
@@ -176,18 +162,8 @@ export default function ReunioesPublicasPage() {
       }
 
       if (existente?.id) {
-        const { error } = await supabase
-          .from("reuniao_publica_designacoes")
-          .update(dadosBase)
-          .eq("id", existente.id)
-
-        if (error) throw error
-
-        setDesignacoes((prev) =>
-          prev.map((item) =>
-            item.id === existente.id ? { ...item, ...dadosBase } as DesignacaoReuniao : item
-          )
-        )
+        const atualizado = await salvarRegistroReuniao<DesignacaoReuniao>("designacao", dadosBase, existente.id)
+        setDesignacoes((prev) => prev.map((item) => item.id === existente.id ? atualizado : item))
       } else {
         const novosDados: DesignacaoReuniao = {
           data,
@@ -198,14 +174,7 @@ export default function ReunioesPublicasPage() {
           leitor_sentinela_nome: campo === "leitor_sentinela" ? (publicador?.nome || "") : "",
         }
 
-        const { data: novoData, error } = await supabase
-          .from("reuniao_publica_designacoes")
-          .insert(novosDados)
-          .select()
-          .single()
-
-        if (error) throw error
-
+        const novoData = await salvarRegistroReuniao<DesignacaoReuniao>("designacao", novosDados)
         setDesignacoes((prev) => [...prev.filter((item) => item.data !== data), novoData])
       }
 
@@ -240,15 +209,13 @@ export default function ReunioesPublicasPage() {
     const dados = { data, mes: mesAtual.value, sem_reuniao: semReuniao, motivo_sem_reuniao: semReuniao ? motivo : null }
 
     try {
-      if (existente?.id) {
-        const { data: atualizado, error } = await supabase.from("reuniao_publica_designacoes").update(dados).eq("id", existente.id).select().single()
-        if (error) throw error
-        setDesignacoes((prev) => prev.map((d) => d.id === existente.id ? { ...d, ...atualizado } : d))
-      } else {
-        const { data: novo, error } = await supabase.from("reuniao_publica_designacoes").insert({ ...dados, presidente_id: null, presidente_nome: "", leitor_sentinela_id: null, leitor_sentinela_nome: "" }).select().single()
-        if (error) throw error
-        setDesignacoes((prev) => [...prev, novo])
-      }
+      const payload = existente?.id
+        ? dados
+        : { ...dados, presidente_id: null, presidente_nome: "", leitor_sentinela_id: null, leitor_sentinela_nome: "" }
+      const registro = await salvarRegistroReuniao<DesignacaoReuniao>("designacao", payload, existente?.id)
+      setDesignacoes((prev) => existente?.id
+        ? prev.map((item) => item.id === existente.id ? registro : item)
+        : [...prev.filter((item) => item.data !== data), registro])
       toast.success("Status da reunião salvo")
     } catch (error) {
       console.error("Erro ao salvar status da reunião:", error)
@@ -261,67 +228,22 @@ export default function ReunioesPublicasPage() {
     if (!valor.trim()) return
 
     try {
-      // Busca o registro real no banco (garante que temos o id correto)
-      const { data: registroExistente, error: erroSelect } = await supabase
-        .from("discursos_publicos")
-        .select("*")
-        .eq("data", data)
-        .maybeSingle()
+      const existente = discursos.find((item) => item.data === data)
+      const dados: Partial<DiscursoPublico> = existente
+        ? { [campo]: valor }
+        : campo === "tema"
+          ? { data, tema: valor, orador_nome: null, orador_congregacao: null, observacoes: null }
+          : {}
 
-      if (erroSelect) throw erroSelect
-
-      if (registroExistente?.id) {
-        // Registro já existe: faz UPDATE pelo id
-        const dadosUpdate: Partial<DiscursoPublico> = {}
-        if (campo === "tema") dadosUpdate.tema = valor
-        else if (campo === "orador_nome") dadosUpdate.orador_nome = valor
-        else if (campo === "orador_congregacao") dadosUpdate.orador_congregacao = valor
-        else if (campo === "orador_salao") dadosUpdate.orador_salao = valor
-
-        const { error } = await supabase
-          .from("discursos_publicos")
-          .update(dadosUpdate)
-          .eq("id", registroExistente.id)
-
-        if (error) throw error
-
-        setDiscursos(prev => prev.map(d =>
-          d.data === data ? { ...d, ...dadosUpdate } as DiscursoPublico : d
-        ))
-      } else {
-        // Registro não existe: só cria novo se o campo for "tema" (obrigatório no banco)
-        // Se for orador_nome/congregacao e não houver registro, aguarda o tema ser inserido primeiro
-        if (campo !== "tema") {
-          toast.error("Insira o tema do discurso antes do orador")
-          return
-        }
-
-        const novosDados = {
-          data,
-          tema: valor,
-          orador_nome: null,
-          orador_congregacao: null,
-          observacoes: null,
-        }
-
-        const { data: novoData, error } = await supabase
-          .from("discursos_publicos")
-          .insert(novosDados)
-          .select()
-          .single()
-
-        if (error) throw error
-
-        setDiscursos(prev => {
-          const idx = prev.findIndex(d => d.data === data)
-          if (idx >= 0) {
-            const atualizado = [...prev]
-            atualizado[idx] = novoData
-            return atualizado
-          }
-          return [...prev, novoData]
-        })
+      if (!existente && campo !== "tema") {
+        toast.error("Insira o tema do discurso antes do orador")
+        return
       }
+
+      const registro = await salvarRegistroReuniao<DiscursoPublico>("discurso", dados, existente?.id)
+      setDiscursos((prev) => existente
+        ? prev.map((item) => item.data === data ? registro : item)
+        : [...prev, registro])
 
       toast.success("Salvo com sucesso")
     } catch (error) {
@@ -347,34 +269,19 @@ export default function ReunioesPublicasPage() {
     }
     
     try {
-      if (existente?.id) {
-        const { error } = await supabase
-          .from("assistencia_reunioes")
-          .update(dadosBase)
-          .eq("id", existente.id)
-        
-        if (error) throw error
-        
-        setAssistencia(prev => prev.map(a => a.id === existente.id ? { ...a, ...dadosBase } as AssistenciaReuniao : a))
-      } else {
-        const novosDados: AssistenciaReuniao = {
-          data,
-          mes: mesAtual.value,
-          dia_semana: diaSemana,
-          presencial: campo === "presencial" ? valor : 0,
-          zoom: campo === "zoom" ? valor : 0,
-        }
-        
-        const { data: novoData, error } = await supabase
-          .from("assistencia_reunioes")
-          .insert(novosDados)
-          .select()
-          .single()
-        
-        if (error) throw error
-        
-        setAssistencia(prev => [...prev, novoData])
-      }
+      const payload = existente?.id
+        ? dadosBase
+        : {
+            data,
+            mes: mesAtual.value,
+            dia_semana: diaSemana,
+            presencial: campo === "presencial" ? valor : 0,
+            zoom: campo === "zoom" ? valor : 0,
+          }
+      const registro = await salvarRegistroReuniao<AssistenciaReuniao>("assistencia", payload, existente?.id)
+      setAssistencia((prev) => existente?.id
+        ? prev.map((item) => item.id === existente.id ? registro : item)
+        : [...prev.filter((item) => !(item.data === data && item.dia_semana === diaSemana)), registro])
       
       toast.success("Salvo com sucesso")
     } catch (error) {

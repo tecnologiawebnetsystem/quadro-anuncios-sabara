@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect } from "react"
 import { toast } from "sonner"
-import { createClient } from "@/lib/supabase/client"
+import useSWR from "swr"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CenteredLoader } from "@/components/ui/page-loader"
@@ -97,7 +97,28 @@ interface Publicador {
   nome: string
 }
 
-const supabase = createClient()
+async function buscarVidaMinisterio<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível carregar os dados")
+  return result as T
+}
+
+async function vidaMinisterioApi<T>(method: "GET" | "POST", params?: Record<string, string>, body?: Record<string, unknown>): Promise<T> {
+  const query = params ? `?${new URLSearchParams(params).toString()}` : ""
+  const response = await fetch(`/api/vida-ministerio${query}`, {
+    method,
+    headers: method === "POST" ? { "Content-Type": "application/json" } : undefined,
+    body: method === "POST" ? JSON.stringify(body) : undefined,
+  })
+  const result = await response.json()
+  if (!response.ok) {
+    const error = new Error(result.error || "Não foi possível concluir a operação") as Error & { code?: string }
+    error.code = result.code
+    throw error
+  }
+  return result as T
+}
 
 export default function AdminVidaMinisterioPage() {
   const [mesAtual, setMesAtual] = useState(new Date().getMonth() + 1)
@@ -107,7 +128,6 @@ export default function AdminVidaMinisterioPage() {
   const [partes, setPartes] = useState<Parte[]>([])
   const [publicadores, setPublicadores] = useState<Publicador[]>([])
   const [canticos, setCanticos] = useState<{ id: string; numero: number; descricao: string }[]>([])
-  const [loading, setLoading] = useState(true)
   const [semanaAtiva, setSemanaAtiva] = useState<string | null>(null)
 
   // Referência para impressão
@@ -117,78 +137,32 @@ export default function AdminVidaMinisterioPage() {
     documentTitle: `Vida_Ministerio_${meses.find((m) => m.valor === mesAtual)?.nome}_${anoAtual}`,
   })
 
-  const carregarDados = useCallback(async () => {
-    setLoading(true)
-    try {
-      const { data: pubs } = await supabase
-        .from("publicadores")
-        .select("id, nome")
-        .order("nome")
-      setPublicadores(pubs || [])
-      
-      // Carregar cânticos
-      const { data: canticosData } = await supabase
-        .from("canticos")
-        .select("id, numero, descricao")
-        .order("numero")
-      setCanticos(canticosData || [])
-
-      let { data: mes } = await supabase
-        .from("vida_ministerio_meses")
-        .select("*")
-        .eq("mes", mesAtual)
-        .eq("ano", anoAtual)
-        .single()
-
-      if (!mes) {
-        const { data: novoMes } = await supabase
-          .from("vida_ministerio_meses")
-          .insert({ mes: mesAtual, ano: anoAtual })
-          .select()
-          .single()
-        mes = novoMes
-      }
-
-      setMesData(mes)
-
-      if (mes) {
-        const { data: semanasData } = await supabase
-          .from("vida_ministerio_semanas")
-          .select("*")
-          .eq("mes_id", mes.id)
-          .order("data_inicio")
-
-        setSemanas(semanasData || [])
-
-        if (semanasData && semanasData.length > 0) {
-          setSemanaAtiva(semanasData[0].id)
-
-          const { data: partesData } = await supabase
-            .from("vida_ministerio_partes")
-            .select("*")
-            .in("semana_id", semanasData.map((s) => s.id))
-            .order("ordem")
-
-          setPartes(
-            (partesData || []).map((p) => ({
-              ...p,
-              textos: Array.isArray(p.textos) ? p.textos : [],
-            }))
-          )
-        } else {
-          setPartes([])
-        }
-      }
-    } catch (error) {
-      console.error("Erro ao carregar dados:", error)
-    } finally {
-      setLoading(false)
-    }
-  }, [mesAtual, anoAtual, supabase])
+  const { data: dadosMes, error: erroCarregamento, isLoading: loading } = useSWR<{
+    publicadores: Publicador[]
+    canticos: { id: string; numero: number; descricao: string }[]
+    mes: Mes
+    semanas: Semana[]
+    partes: Parte[]
+  }>(`/api/vida-ministerio?mes=${mesAtual}&ano=${anoAtual}`, buscarVidaMinisterio)
 
   useEffect(() => {
-    carregarDados()
-  }, [carregarDados])
+    if (!dadosMes) return
+    setPublicadores(dadosMes.publicadores)
+    setCanticos(dadosMes.canticos)
+    setMesData(dadosMes.mes)
+    setSemanas(dadosMes.semanas)
+    setPartes(dadosMes.partes.map((parte) => ({
+      ...parte,
+      textos: Array.isArray(parte.textos) ? parte.textos : [],
+    })))
+    setSemanaAtiva(dadosMes.semanas[0]?.id ?? null)
+  }, [dadosMes])
+
+  useEffect(() => {
+    if (!erroCarregamento) return
+    console.error("Erro ao carregar dados:", erroCarregamento)
+    toast.error("Não foi possível carregar Vida e Ministério")
+  }, [erroCarregamento])
 
   // ──────────────────────────────────────────────
   // Semanas
@@ -214,12 +188,10 @@ export default function AdminVidaMinisterioPage() {
       // semana deve ser criada a partir da última semana cadastrada,
       // evitando reutilizar uma data_inicio que já é única no banco.
       const primeiroDiaMes = `${anoAtual}-${String(mesAtual).padStart(2, "0")}-01`
-      const { data: semanasAnteriores } = await supabase
-        .from("vida_ministerio_semanas")
-        .select("data_inicio, data_fim")
-        .lte("data_inicio", primeiroDiaMes)
-        .order("data_fim", { ascending: false })
-        .limit(100)
+      const semanasAnteriores = await vidaMinisterioApi<Pick<Semana, "data_inicio" | "data_fim">[]>("GET", {
+        acao: "semanas-anteriores",
+        antesDe: primeiroDiaMes,
+      })
 
       // A semana 28/09–04/10 pertence ao mês de setembro no banco,
       // mas é a primeira semana exibida em outubro. Portanto, a nova
@@ -260,13 +232,23 @@ export default function AdminVidaMinisterioPage() {
         leitura_semanal: "",
       }
 
-      const { data: novaSemana, error } = await supabase
-        .from("vida_ministerio_semanas")
-        .insert(payloadSemana)
-        .select()
-        .single()
+      let novaSemana: Semana
+      try {
+        novaSemana = await vidaMinisterioApi<Semana>("POST", undefined, { acao: "criar-semana", dados: payloadSemana })
+      } catch (error) {
+        const erroApi = error as Error & { code?: string }
+        if (erroApi.code === "23505") {
+          dataInicio.setDate(dataInicio.getDate() + 7)
+          continue
+        }
+        console.error("[v0] Erro ao inserir semana:", erroApi)
+        toast.error("Não foi possível inserir a semana", {
+          description: erroApi.message || "Verifique suas permissões e tente novamente.",
+        })
+        return
+      }
 
-      if (!error && novaSemana) {
+      if (novaSemana) {
         setSemanas((semanasAtuais) => [...semanasAtuais, novaSemana])
         setSemanaAtiva(novaSemana.id)
         toast.success("Semana inserida", {
@@ -275,16 +257,6 @@ export default function AdminVidaMinisterioPage() {
         return
       }
 
-      if (error?.code === "23505") {
-        dataInicio.setDate(dataInicio.getDate() + 7)
-        continue
-      }
-
-      console.error("[v0] Erro ao inserir semana:", error)
-      toast.error("Não foi possível inserir a semana", {
-        description: error?.message || "Verifique suas permissões e tente novamente.",
-      })
-      return
     }
 
     toast.error("Não foi possível inserir a semana", {
@@ -293,24 +265,15 @@ export default function AdminVidaMinisterioPage() {
   }
 
   const removerSemana = async (semanaId: string) => {
-    const { error } = await supabase.from("vida_ministerio_semanas").delete().eq("id", semanaId)
-    if (!error) {
-      setSemanas(semanas.filter((s) => s.id !== semanaId))
-      setPartes(partes.filter((p) => p.semana_id !== semanaId))
-      if (semanaAtiva === semanaId) {
-        setSemanaAtiva(semanas[0]?.id || null)
-      }
-    }
+    await vidaMinisterioApi("POST", undefined, { acao: "excluir-semana", id: semanaId })
+    setSemanas((atuais) => atuais.filter((semana) => semana.id !== semanaId))
+    setPartes((atuais) => atuais.filter((parte) => parte.semana_id !== semanaId))
+    if (semanaAtiva === semanaId) setSemanaAtiva(semanas.find((semana) => semana.id !== semanaId)?.id ?? null)
   }
 
-  const atualizarSemana = async (semanaId: string, campo: string, valor: string | number | null) => {
-    const { error } = await supabase
-      .from("vida_ministerio_semanas")
-      .update({ [campo]: valor })
-      .eq("id", semanaId)
-    if (!error) {
-      setSemanas(semanas.map((s) => (s.id === semanaId ? { ...s, [campo]: valor } : s)))
-    }
+  const atualizarSemana = async (semanaId: string, campo: string, valor: string | number | boolean | null) => {
+    await vidaMinisterioApi("POST", undefined, { acao: "atualizar-semana", id: semanaId, dados: { [campo]: valor } })
+    setSemanas((atuais) => atuais.map((semana) => (semana.id === semanaId ? { ...semana, [campo]: valor } : semana)))
   }
 
   // ─────────────────────────────────────────────
@@ -320,42 +283,26 @@ export default function AdminVidaMinisterioPage() {
     const partesSecao = partes.filter((p) => p.semana_id === semanaId && p.secao === secao)
     const ordem = partesSecao.length + 1
 
-    const { data: novaParte, error } = await supabase
-      .from("vida_ministerio_partes")
-      .insert({ semana_id: semanaId, secao, titulo: "", ordem, sala: "principal", textos: [] })
-      .select()
-      .single()
-
-    if (!error && novaParte) {
-      setPartes([...partes, { ...novaParte, textos: [] }])
-    }
+    const novaParte = await vidaMinisterioApi<Parte>("POST", undefined, {
+      acao: "criar-parte",
+      dados: { semana_id: semanaId, secao, titulo: "", ordem, sala: "principal", textos: [] },
+    })
+    setPartes((atuais) => [...atuais, { ...novaParte, textos: [] }])
   }
 
   const atualizarParte = async (parteId: string, campo: string, valor: unknown) => {
-    const { error } = await supabase
-      .from("vida_ministerio_partes")
-      .update({ [campo]: valor })
-      .eq("id", parteId)
-    if (!error) {
-      setPartes((prev) => prev.map((p) => (p.id === parteId ? { ...p, [campo]: valor } : p)))
-    }
+    await vidaMinisterioApi("POST", undefined, { acao: "atualizar-parte", id: parteId, dados: { [campo]: valor } })
+    setPartes((atuais) => atuais.map((parte) => (parte.id === parteId ? { ...parte, [campo]: valor } : parte)))
   }
 
   const atualizarParteLote = async (parteId: string, campos: Partial<Parte>) => {
-    const { error } = await supabase
-      .from("vida_ministerio_partes")
-      .update(campos)
-      .eq("id", parteId)
-    if (!error) {
-      setPartes((prev) => prev.map((p) => (p.id === parteId ? { ...p, ...campos } : p)))
-    }
+    await vidaMinisterioApi("POST", undefined, { acao: "atualizar-parte", id: parteId, dados: campos })
+    setPartes((atuais) => atuais.map((parte) => (parte.id === parteId ? { ...parte, ...campos } : parte)))
   }
 
   const removerParte = async (parteId: string) => {
-    const { error } = await supabase.from("vida_ministerio_partes").delete().eq("id", parteId)
-    if (!error) {
-      setPartes(partes.filter((p) => p.id !== parteId))
-    }
+    await vidaMinisterioApi("POST", undefined, { acao: "excluir-parte", id: parteId })
+    setPartes((atuais) => atuais.filter((parte) => parte.id !== parteId))
   }
 
   // ──────────────────────────────────────────────
@@ -868,7 +815,7 @@ export default function AdminVidaMinisterioPage() {
                         <Label className="text-zinc-400 text-xs">{label}</Label>
                         <Input
                           type="number"
-                          value={(semanaAtualData as Record<string, unknown>)[campo] as number || ""}
+                          value={(semanaAtualData as unknown as Record<string, unknown>)[campo] as number || ""}
                           onChange={(e) =>
                             atualizarSemana(
                               semanaAtualData.id,

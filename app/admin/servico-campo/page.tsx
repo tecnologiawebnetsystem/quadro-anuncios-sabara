@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SeletorPublicador, type Publicador } from "@/components/reuniao/seletor-publicador"
 import { toast } from "sonner"
-import { createClient } from "@/lib/supabase/client"
+import useSWR from "swr"
 
 // Tipos
 interface CampoSemana {
@@ -117,10 +117,26 @@ function formatarData(dataStr: string): string {
   return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
 }
 
+async function buscarDadosApi<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível carregar os dados")
+  return result as T
+}
+
+async function gravarDadosCampo<T>(tipo: string, id: string | undefined, dados: object): Promise<T> {
+  const response = await fetch("/api/servico-campo", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tipo, id, dados }),
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível salvar")
+  return result as T
+}
+
 export default function ServicoCampoPage() {
   const [activeTab, setActiveTab] = useState("semana")
-  const [loading, setLoading] = useState(true)
-  const supabase = createClient()
 
   // Estados para cada seção
   const [campoSemana, setCampoSemana] = useState<CampoSemana[]>([])
@@ -140,107 +156,35 @@ export default function ServicoCampoPage() {
   const [mesSemanaIndex, setMesSemanaIndex] = useState(() => calcularIndiceMesAtual())
   const mesSemana = mesesDisponiveis[mesSemanaIndex]
 
-  // Carregar dados
+  const { data: semanaData, error: erroSemana, isLoading: carregandoSemana } = useSWR<CampoSemana[]>(
+    `/api/servico-campo?tipo=semana&mes=${encodeURIComponent(mesSemana.valor)}`,
+    buscarDadosApi,
+  )
+  const { data: cartasData, error: erroCartas, isLoading: carregandoCartas } = useSWR<CampoCartas[]>(
+    `/api/servico-campo?tipo=cartas&mes=${encodeURIComponent(mesCartas.valor)}`,
+    buscarDadosApi,
+  )
+  const { data: sabadoData, error: erroSabado, isLoading: carregandoSabado } = useSWR<CampoSabado[]>(
+    `/api/servico-campo?tipo=sabado&mes=${encodeURIComponent(mesAtual.valor)}`,
+    buscarDadosApi,
+  )
+  const { data: domingoData, error: erroDomingo, isLoading: carregandoDomingo } = useSWR<CampoDomingo[]>(
+    `/api/servico-campo?tipo=domingo&mes=${encodeURIComponent(mesAtual.valor)}`,
+    buscarDadosApi,
+  )
+  const loading = carregandoSemana || carregandoCartas || carregandoSabado || carregandoDomingo
+
+  useEffect(() => { if (semanaData) setCampoSemana(semanaData) }, [semanaData])
+  useEffect(() => { if (cartasData) setCampoCartas(cartasData) }, [cartasData])
+  useEffect(() => { if (sabadoData) setCampoSabado(sabadoData) }, [sabadoData])
+  useEffect(() => { if (domingoData) setCampoDomingo(domingoData) }, [domingoData])
   useEffect(() => {
-    async function carregarDados() {
-      setLoading(true)
-      try {
-        // Carregar campo durante a semana (inicial - mês atual)
-        const indiceMesAtual = calcularIndiceMesAtual()
-        const { data: semanaData } = await supabase
-          .from("servico_campo_semana")
-          .select("*")
-          .eq("mes", mesesDisponiveis[indiceMesAtual].valor)
-          .order("dia_semana")
-
-        if (semanaData) setCampoSemana(semanaData)
-
-        // Carregar arranjo de cartas (inicial - mês atual)
-        const { data: cartasData } = await supabase
-          .from("servico_campo_cartas")
-          .select("*")
-          .eq("mes", mesesDisponiveis[indiceMesAtual].valor)
-          .order("data")
-
-        if (cartasData) setCampoCartas(cartasData)
-
-      } catch (error) {
-        console.error("Erro ao carregar dados:", error)
-      } finally {
-        setLoading(false)
-      }
+    const error = erroSemana || erroCartas || erroSabado || erroDomingo
+    if (error) {
+      console.error("Erro ao carregar dados do serviço de campo:", error)
+      toast.error("Não foi possível carregar os dados do serviço de campo")
     }
-
-    carregarDados()
-  }, [])
-
-  // Carregar dados de sábado e domingo quando mês mudar
-  useEffect(() => {
-    async function carregarDadosMes() {
-      try {
-        // Carregar sábados
-        const { data: sabadoData } = await supabase
-          .from("servico_campo_sabado")
-          .select("*")
-          .eq("mes", mesAtual.valor)
-          .order("data")
-
-        if (sabadoData) setCampoSabado(sabadoData)
-
-        // Carregar domingos
-        const { data: domingoData } = await supabase
-          .from("servico_campo_domingo")
-          .select("*")
-          .eq("mes", mesAtual.valor)
-          .order("data")
-
-        if (domingoData) setCampoDomingo(domingoData)
-
-      } catch (error) {
-        console.error("Erro ao carregar dados do mês:", error)
-      }
-    }
-
-    carregarDadosMes()
-  }, [mesAtual.valor])
-
-  // Carregar arranjo de cartas quando mês mudar
-  useEffect(() => {
-    async function carregarCartasMes() {
-      try {
-        const { data: cartasData } = await supabase
-          .from("servico_campo_cartas")
-          .select("*")
-          .eq("mes", mesCartas.valor)
-          .order("data")
-
-        if (cartasData) setCampoCartas(cartasData)
-      } catch (error) {
-        console.error("Erro ao carregar cartas:", error)
-      }
-    }
-
-    carregarCartasMes()
-  }, [mesCartas.valor])
-
-  // Carregar Durante a Semana quando mês mudar
-  useEffect(() => {
-    async function carregarSemanaMes() {
-      try {
-        const { data: semanaData } = await supabase
-          .from("servico_campo_semana")
-          .select("*")
-          .eq("mes", mesSemana.valor)
-          .order("dia_semana")
-
-        if (semanaData) setCampoSemana(semanaData)
-      } catch (error) {
-        console.error("Erro ao carregar semana:", error)
-      }
-    }
-
-    carregarSemanaMes()
-  }, [mesSemana.valor])
+  }, [erroSemana, erroCartas, erroSabado, erroDomingo])
 
   // Salvar campo durante a semana
   async function salvarCampoSemana(dia: string, publicador: Publicador | null, periodo: string, horario: string) {
@@ -258,25 +202,11 @@ export default function ServicoCampoPage() {
     }
 
     try {
+      const registro = await gravarDadosCampo<CampoSemana>("semana", existente?.id, dados)
       if (existente?.id) {
-        const { error } = await supabase
-          .from("servico_campo_semana")
-          .update(dados)
-          .eq("id", existente.id)
-
-        if (error) throw error
-
-        setCampoSemana(prev => prev.map(c => c.id === existente.id ? { ...c, ...dados } : c))
+        setCampoSemana((prev) => prev.map((item) => item.id === existente.id ? { ...item, ...registro } : item))
       } else {
-        const { data: novoRegistro, error } = await supabase
-          .from("servico_campo_semana")
-          .insert(dados)
-          .select()
-          .single()
-
-        if (error) throw error
-
-        setCampoSemana(prev => [...prev, novoRegistro as CampoSemana])
+        setCampoSemana((prev) => [...prev, registro])
       }
 
       toast.success("Salvo com sucesso")
@@ -304,25 +234,11 @@ export default function ServicoCampoPage() {
     }
 
     try {
+      const registro = await gravarDadosCampo<CampoCartas>("cartas", existente?.id, dados)
       if (existente?.id) {
-        const { error } = await supabase
-          .from("servico_campo_cartas")
-          .update(dados)
-          .eq("id", existente.id)
-
-        if (error) throw error
-
-        setCampoCartas(prev => prev.map(c => c.id === existente.id ? { ...c, ...dados } as CampoCartas : c))
+        setCampoCartas((prev) => prev.map((item) => item.id === existente.id ? { ...item, ...registro } : item))
       } else {
-        const { data: novoData, error } = await supabase
-          .from("servico_campo_cartas")
-          .insert(dados as CampoCartas)
-          .select()
-          .single()
-
-        if (error) throw error
-
-        setCampoCartas(prev => [...prev, novoData])
+        setCampoCartas((prev) => [...prev, registro])
       }
 
       toast.success("Salvo com sucesso")
@@ -347,25 +263,11 @@ export default function ServicoCampoPage() {
     }
 
     try {
+      const registro = await gravarDadosCampo<CampoSabado>("sabado", existente?.id, dados)
       if (existente?.id) {
-        const { error } = await supabase
-          .from("servico_campo_sabado")
-          .update(dados)
-          .eq("id", existente.id)
-
-        if (error) throw error
-
-        setCampoSabado(prev => prev.map(c => c.id === existente.id ? { ...c, ...dados } as CampoSabado : c))
+        setCampoSabado((prev) => prev.map((item) => item.id === existente.id ? { ...item, ...registro } : item))
       } else {
-        const { data: novoData, error } = await supabase
-          .from("servico_campo_sabado")
-          .insert(dados as CampoSabado)
-          .select()
-          .single()
-
-        if (error) throw error
-
-        setCampoSabado(prev => [...prev, novoData])
+        setCampoSabado((prev) => [...prev, registro])
       }
 
       toast.success("Salvo com sucesso")
@@ -391,25 +293,11 @@ export default function ServicoCampoPage() {
     }
 
     try {
+      const registro = await gravarDadosCampo<CampoDomingo>("domingo", existente?.id, dados)
       if (existente?.id) {
-        const { error } = await supabase
-          .from("servico_campo_domingo")
-          .update(dados)
-          .eq("id", existente.id)
-
-        if (error) throw error
-
-        setCampoDomingo(prev => prev.map(c => c.id === existente.id ? { ...c, ...dados } as CampoDomingo : c))
+        setCampoDomingo((prev) => prev.map((item) => item.id === existente.id ? { ...item, ...registro } : item))
       } else {
-        const { data: novoData, error } = await supabase
-          .from("servico_campo_domingo")
-          .insert(dados as CampoDomingo)
-          .select()
-          .single()
-
-        if (error) throw error
-
-        setCampoDomingo(prev => [...prev, novoData])
+        setCampoDomingo((prev) => [...prev, registro])
       }
 
       toast.success("Salvo com sucesso")
