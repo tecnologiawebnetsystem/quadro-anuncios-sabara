@@ -155,7 +155,11 @@ export default function AdminVidaMinisterioPage() {
       ...parte,
       textos: Array.isArray(parte.textos) ? parte.textos : [],
     })))
-    setSemanaAtiva(dadosMes.semanas[0]?.id ?? null)
+    setSemanaAtiva((semanaAtual) =>
+      dadosMes.semanas.some((semana) => semana.id === semanaAtual)
+        ? semanaAtual
+        : dadosMes.semanas[0]?.id ?? null
+    )
   }, [dadosMes])
 
   useEffect(() => {
