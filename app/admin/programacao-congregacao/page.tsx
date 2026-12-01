@@ -214,21 +214,7 @@ export default function ProgramacaoCongregacaoPage() {
         ) : (
           <>
             {/* Preview na tela */}
-            <div className="print:hidden rounded-xl border border-border bg-card p-6">
-              <PrintProgramacao
-                ref={printRef}
-                mes={mesAtual}
-                ano={anoAtual}
-                designacoesTecnicas={designacoesTecnicas}
-                designacoesReuniaoPublica={designacoesReuniaoPublica}
-                arranjoDiscursos={arranjoDiscursos}
-                assistencias={assistencias}
-
-              />
-            </div>
-
-            {/* Conteúdo oculto para impressão */}
-            <div className="hidden print:block">
+            <div className="rounded-xl border border-border bg-card p-6 print:border-0 print:bg-white print:p-0">
               <PrintProgramacao
                 ref={printRef}
                 mes={mesAtual}
