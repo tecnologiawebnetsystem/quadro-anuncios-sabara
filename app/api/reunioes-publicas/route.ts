@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const [designacoes, discursos, assistencia] = await Promise.all([
     supabase.from("reuniao_publica_designacoes").select("*").eq("mes", mes).gte("data", dataInicio).lte("data", dataFim).order("data"),
     supabase.from("discursos_publicos").select("*").gte("data", dataInicio).lte("data", dataFim).order("data"),
-    supabase.from("assistencia_reunioes").select("*").eq("mes", mes).gte("data", dataInicio).lte("data", dataFim).order("data"),
+    supabase.from("assistencia_reunioes").select("*").gte("data", dataInicio).lte("data", dataFim).order("data"),
   ])
 
   const falha = designacoes.error || discursos.error || assistencia.error
