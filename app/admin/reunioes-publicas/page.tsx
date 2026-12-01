@@ -159,37 +159,42 @@ export default function ReunioesPublicasPage() {
 
   // Salvar designação (presidente e leitor)
   async function salvarDesignacao(
-    data: string, 
-    campo: "presidente" | "leitor_sentinela", 
+    data: string,
+    campo: "presidente" | "leitor_sentinela",
     publicador: Publicador | null
   ) {
-    const existente = designacoes.find(d => d.data === data)
-    
-    const dadosBase: Partial<DesignacaoReuniao> = {
-      data,
-      mes: mesAtual.value,
-    }
-    
-    if (campo === "presidente") {
-      dadosBase.presidente_id = publicador?.id || null
-      dadosBase.presidente_nome = publicador?.nome || ""
-    } else {
-      dadosBase.leitor_sentinela_id = publicador?.id || null
-      dadosBase.leitor_sentinela_nome = publicador?.nome || ""
-    }
-    
     try {
+      const { data: existente, error: erroBusca } = await supabase
+        .from("reuniao_publica_designacoes")
+        .select("*")
+        .eq("data", data)
+        .maybeSingle()
+
+      if (erroBusca) throw erroBusca
+
+      const dadosBase: Partial<DesignacaoReuniao> = {
+        data,
+        mes: mesAtual.value,
+        ...(campo === "presidente"
+          ? { presidente_id: publicador?.id || null, presidente_nome: publicador?.nome || "" }
+          : { leitor_sentinela_id: publicador?.id || null, leitor_sentinela_nome: publicador?.nome || "" }),
+      }
+
       if (existente?.id) {
-        const { error } = await supabase
+        const { data: atualizado, error } = await supabase
           .from("reuniao_publica_designacoes")
           .update(dadosBase)
           .eq("id", existente.id)
-        
+          .select()
+          .single()
+
         if (error) throw error
-        
-        setDesignacoes(prev => prev.map(d => d.id === existente.id ? { ...d, ...dadosBase } as DesignacaoReuniao : d))
+
+        setDesignacoes((prev) => {
+          const semRegistro = prev.filter((item) => item.data !== data)
+          return [...semRegistro, atualizado].sort((a, b) => a.data.localeCompare(b.data))
+        })
       } else {
-        // Criar novo registro com valores padrão
         const novosDados: DesignacaoReuniao = {
           data,
           mes: mesAtual.value,
@@ -198,22 +203,23 @@ export default function ReunioesPublicasPage() {
           leitor_sentinela_id: campo === "leitor_sentinela" ? (publicador?.id || null) : null,
           leitor_sentinela_nome: campo === "leitor_sentinela" ? (publicador?.nome || "") : "",
         }
-        
+
         const { data: novoData, error } = await supabase
           .from("reuniao_publica_designacoes")
           .insert(novosDados)
           .select()
           .single()
-        
+
         if (error) throw error
-        
-        setDesignacoes(prev => [...prev, novoData])
+
+        setDesignacoes((prev) => [...prev.filter((item) => item.data !== data), novoData])
       }
-      
+
       toast.success("Salvo com sucesso")
     } catch (error) {
-      console.error("Erro ao salvar:", error)
-      toast.error("Erro ao salvar")
+      console.error("Erro ao salvar designação:", error)
+      const mensagem = error instanceof Error ? error.message : "Tente novamente."
+      toast.error(`Não foi possível salvar: ${mensagem}`)
     }
   }
 
