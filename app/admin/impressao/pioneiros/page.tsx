@@ -18,28 +18,12 @@ export default function ImpressaoPioneirosPage() {
     try {
       const { data } = await supabase
         .from("publicadores")
-        .select(`
-          id,
-          nome,
-          telefone,
-          email,
-          endereco,
-          data_batismo,
-          data_nascimento,
-          anciao,
-          servo_ministerial,
-          grupos:grupo_id(nome)
-        `)
+        .select("id, nome, telefone, anciao, servo_ministerial")
         .eq("ativo", true)
         .eq("pioneiro_regular", true)
         .order("nome", { ascending: true })
 
-      const lista = (data || []).map((p: any) => ({
-        ...p,
-        grupo_nome: p.grupos?.nome ?? null,
-      }))
-
-      setPioneiros(lista)
+      setPioneiros(data || [])
     } catch (error) {
       console.error("Erro ao carregar pioneiros:", error)
     } finally {

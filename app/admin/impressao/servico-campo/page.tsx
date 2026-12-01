@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, useRef, forwardRef } from "react"
+import { useState, useMemo, useRef, forwardRef } from "react"
 import { ArrowLeft, ArrowRight, MapPin, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
+import useSWR from "swr"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import "@/app/impressao/print-styles.css"
 
@@ -53,6 +53,14 @@ interface VisitaSupServico {
   grupo: { nome: string } | null
 }
 
+interface DadosServicoCampoImpressao {
+  semana: CampoSemana[]
+  cartas: CampoCartas[]
+  sabado: CampoSabado[]
+  domingo: CampoDomingo[]
+  visitas: VisitaSupServico[]
+}
+
 // ---------- Constantes ----------
 const meses = [
   { valor: "2026-01", label: "Janeiro 2026" },
@@ -83,6 +91,13 @@ function formatarData(dataStr: string): string {
   return `${d}/${m}`
 }
 
+async function buscarDadosApi<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível carregar os dados")
+  return result as T
+}
+
 // ---------- Componente principal ----------
 export default function ImpressaoServicoCampoPage() {
   const currentMonth = new Date().getMonth()
@@ -90,46 +105,17 @@ export default function ImpressaoServicoCampoPage() {
   const initialMesIdx = meses.findIndex(m => m.valor === `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`)
   
   const [mesIdx, setMesIdx] = useState(initialMesIdx >= 0 ? initialMesIdx : 0)
-  const [campoSemana, setCampoSemana] = useState<CampoSemana[]>([])
-  const [campoCartas, setCampoCartas] = useState<CampoCartas[]>([])
-  const [campoSabado, setCampoSabado] = useState<CampoSabado[]>([])
-  const [campoDomingo, setCampoDomingo] = useState<CampoDomingo[]>([])
-  const [visitasSupServico, setVisitasSupServico] = useState<VisitaSupServico[]>([])
-  const [loading, setLoading] = useState(true)
-
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
   const mes = meses[mesIdx]
-
-  const carregarFixos = useCallback(async () => {
-    // Não há mais dados fixos - tudo é mensal agora
-  }, [supabase])
-
-  const carregarMes = useCallback(async () => {
-    setLoading(true)
-    // Carregar Durante a Semana do mês
-    const { data: semana } = await supabase.from("servico_campo_semana").select("*").eq("mes", mes.valor).eq("ativo", true).not("dia_semana", "is", null).neq("dia_semana", "")
-    const { data: sabado } = await supabase.from("servico_campo_sabado").select("*").eq("mes", mes.valor).order("data")
-    const { data: domingo } = await supabase.from("servico_campo_domingo").select("*").eq("mes", mes.valor).order("data")
-    const { data: cartas } = await supabase.from("servico_campo_cartas").select("*").eq("mes", mes.valor).eq("ativo", true).order("data")
-    const [anoMes, numeroMes] = mes.valor.split("-").map(Number)
-    const proximoMes = numeroMes === 12 ? `${anoMes + 1}-01` : `${anoMes}-${String(numeroMes + 1).padStart(2, "0")}`
-    const { data: visitas } = await supabase
-      .from("visitas_sup_servico")
-      .select("id, data, grupo:grupos!grupo_id(nome)")
-      .gte("data", `${mes.valor}-01`)
-      .lt("data", `${proximoMes}-01`)
-      .order("data")
-    if (semana) setCampoSemana(semana)
-    if (sabado) setCampoSabado(sabado)
-    if (domingo) setCampoDomingo(domingo)
-    if (cartas) setCampoCartas(cartas)
-    setVisitasSupServico((visitas || []) as unknown as VisitaSupServico[])
-    setLoading(false)
-  }, [mes.valor, supabase])
-
-  useEffect(() => { carregarFixos() }, [carregarFixos])
-  useEffect(() => { carregarMes() }, [carregarMes])
+  const { data, error: erroCarregamento, isLoading: loading } = useSWR<DadosServicoCampoImpressao>(
+    `/api/servico-campo?tipo=impressao&mes=${encodeURIComponent(mes.valor)}`,
+    buscarDadosApi,
+  )
+  const campoSemana = data?.semana ?? []
+  const campoCartas = data?.cartas ?? []
+  const campoSabado = data?.sabado ?? []
+  const campoDomingo = data?.domingo ?? []
+  const visitasSupServico = data?.visitas ?? []
 
   const semanaOrdenada = useMemo(() =>
     [...campoSemana]
@@ -198,6 +184,10 @@ export default function ImpressaoServicoCampoPage() {
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : erroCarregamento ? (
+          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive">
+            Não foi possível carregar os dados do Serviço de Campo. {erroCarregamento.message}
           </div>
         ) : (
           <>

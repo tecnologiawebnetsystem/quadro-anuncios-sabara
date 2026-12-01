@@ -128,7 +128,7 @@ function PrintTerritoriosLista({ territorios }: { territorios: Territorio[] }) {
       {/* Rodapé */}
       <div style={{
         marginTop: "auto", paddingTop: "8px", borderTop: "1px solid #e5e7eb",
-        display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px",
+        display: "flex", justifyContent: "space-between", alignItems: "center",
       }}>
         <span style={{ fontSize: "8.5px", color: "#9ca3af" }}>Congregação Pq. Sabará — Relação de Territórios</span>
         <span style={{ fontSize: "8.5px", color: "#9ca3af" }}>Impresso em {new Date().toLocaleDateString("pt-BR")}</span>
@@ -463,7 +463,11 @@ export default function ImpressaoTerritoriosPage() {
             ))}
           </div>
 
-          <PrintActionButtons printRef={printRef} />
+          <PrintActionButtons
+            printRef={printRef}
+            documentTitle="Relação de Territórios - Congregação Parque Sabará"
+            colorScheme="orange"
+          />
         </div>
       </div>
 

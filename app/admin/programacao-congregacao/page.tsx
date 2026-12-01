@@ -1,9 +1,10 @@
 "use client"
 
-import { useState, useEffect, useRef, forwardRef } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { useState, useRef, forwardRef } from "react"
+import useSWR from "swr"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight, ClipboardList, Loader2 } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { ChevronLeft, ChevronRight, ClipboardList, Loader2, TriangleAlert } from "lucide-react"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 
 import "@/app/impressao/print-styles.css"
@@ -46,12 +47,38 @@ interface ArranjoDiscurso {
 
 interface AssistenciaReuniao {
   id: string
-  mes: number
-  ano: number
+  mes: string
   data: string
   dia_semana: string
   presencial: number
   zoom: number
+}
+
+interface ProgramacaoMensal {
+  tecnicas: DesignacaoTecnica[]
+  designacoes: DesignacaoReuniaoPublica[]
+  discursos: ArranjoDiscurso[]
+  assistencia: AssistenciaReuniao[]
+}
+
+async function buscarJson<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  const result = await response.json()
+
+  if (!response.ok) {
+    throw new Error(typeof result?.error === "string" ? result.error : "Falha ao carregar os dados")
+  }
+
+  return result as T
+}
+
+async function buscarProgramacaoMensal(mes: string): Promise<ProgramacaoMensal> {
+  const [tecnicas, reunioes] = await Promise.all([
+    buscarJson<DesignacaoTecnica[]>(`/api/equipe-tecnica?mes=${mes}`),
+    buscarJson<Omit<ProgramacaoMensal, "tecnicas">>(`/api/reunioes-publicas?mes=${mes}`),
+  ])
+
+  return { tecnicas, ...reunioes }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -76,15 +103,14 @@ const meses = [
 export default function ProgramacaoCongregacaoPage() {
   const [mesAtual, setMesAtual] = useState(new Date().getMonth() + 1)
   const [anoAtual, setAnoAtual] = useState(new Date().getFullYear())
-  const [designacoesTecnicas, setDesignacoesTecnicas] = useState<DesignacaoTecnica[]>([])
-  const [designacoesReuniaoPublica, setDesignacoesReuniaoPublica] = useState<DesignacaoReuniaoPublica[]>([])
-  const [arranjoDiscursos, setArranjoDiscursos] = useState<ArranjoDiscurso[]>([])
-  const [assistencias, setAssistencias] = useState<AssistenciaReuniao[]>([])
-  const [loading, setLoading] = useState(true)
-
   const printRef = useRef<HTMLDivElement>(null)
   const mesNome = meses.find((m) => m.valor === mesAtual)?.nome || ""
-  const supabase = createClient()
+  const mesChave = `${anoAtual}-${String(mesAtual).padStart(2, "0")}`
+  const {
+    data: programacao,
+    error: erroCarregamento,
+    isLoading: loading,
+  } = useSWR<ProgramacaoMensal>(mesChave, buscarProgramacaoMensal)
 
   const formatarData = (data: string) => {
     const d = new Date(data + "T12:00:00")
@@ -103,59 +129,43 @@ export default function ProgramacaoCongregacaoPage() {
     return datas
   }
 
-  const carregarDados = async () => {
-    setLoading(true)
-    const primeiroDia = `${anoAtual}-${String(mesAtual).padStart(2, "0")}-01`
-    const ultimoDia = new Date(anoAtual, mesAtual, 0).toISOString().split("T")[0]
+  const datasDoMes = gerarDatasDoMes()
+  const domingos = datasDoMes.filter((data) => data.dia_semana === "DOMINGO")
+  const tecnicas = programacao?.tecnicas ?? []
+  const reuniaoPublica = programacao?.designacoes ?? []
+  const discursos = programacao?.discursos ?? []
+  const assist = programacao?.assistencia ?? []
 
-    const [{ data: tecnicas }, { data: reuniaoPublica }, { data: discursos }, { data: assist }] =
-      await Promise.all([
-        supabase.from("equipe_tecnica").select("*").gte("data", primeiroDia).lte("data", ultimoDia).order("data"),
-        supabase.from("reuniao_publica_designacoes").select("*").gte("data", primeiroDia).lte("data", ultimoDia).order("data"),
-        supabase.from("discursos_publicos").select("*").gte("data", primeiroDia).lte("data", ultimoDia).order("data"),
-        supabase.from("assistencia_reunioes").select("*").eq("mes", mesAtual).eq("ano", anoAtual).order("data"),
-      ])
-
-    const datasDoMes = gerarDatasDoMes()
-    const domingos = datasDoMes.filter((d) => d.dia_semana === "DOMINGO")
-
-    setDesignacoesTecnicas(
-      datasDoMes.map(({ data, dia_semana }) =>
-        tecnicas?.find((t) => t.data === data) || {
-          id: `temp-${data}`, data, dia_semana,
-          indicador1_nome: null, indicador2_nome: null,
-          microvolante1_nome: null, microvolante2_nome: null,
-          som_nome: null, microvolante_palco: null,
-        }
-      )
-    )
-    setDesignacoesReuniaoPublica(
-      domingos.map(({ data }) =>
-        reuniaoPublica?.find((r) => r.data === data) || { id: `temp-${data}`, data, presidente_nome: null, leitor_sentinela_nome: null }
-      )
-    )
-    setArranjoDiscursos(
-      domingos.map(({ data }) => {
-        const discurso = discursos?.find((d) => d.data === data)
-        const status = reuniaoPublica?.find((r) => r.data === data)
-        return {
-          ...(discurso || { id: `temp-${data}`, data, tema: null, orador_nome: null, orador_congregacao: null, orador_salao: null }),
-          sem_reuniao: status?.sem_reuniao ?? false,
-          motivo_sem_reuniao: status?.motivo_sem_reuniao ?? null,
-        }
-      })
-    )
-    setAssistencias(
-      datasDoMes.map(({ data, dia_semana }) =>
-        assist?.find((a) => a.data === data) || {
-          id: `temp-${data}`, mes: mesAtual, ano: anoAtual, data, dia_semana, presencial: 0, zoom: 0,
-        }
-      )
-    )
-    setLoading(false)
-  }
-
-  useEffect(() => { carregarDados() }, [mesAtual, anoAtual])
+  const designacoesTecnicas = datasDoMes.map(({ data, dia_semana }) =>
+    tecnicas.find((tecnica) => tecnica.data === data) || {
+      id: `temp-${data}`, data, dia_semana,
+      indicador1_nome: null, indicador2_nome: null,
+      microvolante1_nome: null, microvolante2_nome: null,
+      som_nome: null, microvolante_palco: null,
+    }
+  )
+  const designacoesReuniaoPublica = domingos.map(({ data }) =>
+    reuniaoPublica.find((designacao) => designacao.data === data) || {
+      id: `temp-${data}`, data, presidente_nome: null, leitor_sentinela_nome: null,
+    }
+  )
+  const arranjoDiscursos = domingos.map(({ data }) => {
+    const discurso = discursos.find((item) => item.data === data)
+    const status = reuniaoPublica.find((item) => item.data === data)
+    return {
+      ...(discurso || {
+        id: `temp-${data}`, data, tema: null, orador_nome: null,
+        orador_congregacao: null, orador_salao: null,
+      }),
+      sem_reuniao: status?.sem_reuniao ?? false,
+      motivo_sem_reuniao: status?.motivo_sem_reuniao ?? null,
+    }
+  })
+  const assistencias = datasDoMes.map(({ data, dia_semana }) =>
+    assist.find((item) => item.data === data) || {
+      id: `temp-${data}`, mes: mesNome, data, dia_semana, presencial: 0, zoom: 0,
+    }
+  )
 
   const mesAnterior = () => {
     if (mesAtual === 1) { setMesAtual(12); setAnoAtual(anoAtual - 1) }
@@ -198,11 +208,13 @@ export default function ProgramacaoCongregacaoPage() {
             </button>
           </div>
         </div>
-        <PrintActionButtons
-          printRef={printRef}
-          documentTitle={`Programação da Congregação - ${mesNome} ${anoAtual}`}
-          colorScheme="orange"
-        />
+        {!loading && !erroCarregamento && (
+          <PrintActionButtons
+            printRef={printRef}
+            documentTitle={`Programação da Congregação - ${mesNome} ${anoAtual}`}
+            colorScheme="orange"
+          />
+        )}
       </div>
 
       {/* Área de conteúdo */}
@@ -211,35 +223,26 @@ export default function ProgramacaoCongregacaoPage() {
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
+        ) : erroCarregamento ? (
+          <Alert variant="destructive" className="mx-auto mt-6 max-w-4xl">
+            <TriangleAlert />
+            <AlertTitle>Não foi possível carregar a programação</AlertTitle>
+            <AlertDescription>
+              Os traços podem indicar falha na consulta, e não ausência de cadastro. Tente atualizar a página ou mudar de mês e voltar.
+            </AlertDescription>
+          </Alert>
         ) : (
-          <>
-            {/* Preview na tela */}
-            <div className="print:hidden rounded-xl border border-border bg-card p-6">
-              <PrintProgramacao
-                ref={printRef}
-                mes={mesAtual}
-                ano={anoAtual}
-                designacoesTecnicas={designacoesTecnicas}
-                designacoesReuniaoPublica={designacoesReuniaoPublica}
-                arranjoDiscursos={arranjoDiscursos}
-                assistencias={assistencias}
-
-              />
-            </div>
-
-            {/* Conteúdo oculto para impressão */}
-            <div className="hidden print:block">
-              <PrintProgramacao
-                ref={printRef}
-                mes={mesAtual}
-                ano={anoAtual}
-                designacoesTecnicas={designacoesTecnicas}
-                designacoesReuniaoPublica={designacoesReuniaoPublica}
-                arranjoDiscursos={arranjoDiscursos}
-                assistencias={assistencias}
-              />
-            </div>
-          </>
+          <div className="rounded-xl border border-border bg-card p-6 print:border-0 print:bg-white print:p-0">
+            <PrintProgramacao
+              ref={printRef}
+              mes={mesAtual}
+              ano={anoAtual}
+              designacoesTecnicas={designacoesTecnicas}
+              designacoesReuniaoPublica={designacoesReuniaoPublica}
+              arranjoDiscursos={arranjoDiscursos}
+              assistencias={assistencias}
+            />
+          </div>
         )}
       </div>
     </div>
@@ -266,8 +269,8 @@ const PrintProgramacao = forwardRef<HTMLDivElement, PrintProgramacaoProps>(
       return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`
     }
 
-    const assistenciasQuintas = assistencias.filter((a) => a.dia_semana === "QUINTA")
-    const assistenciasDomingos = assistencias.filter((a) => a.dia_semana === "DOMINGO")
+    const assistenciasQuintas = assistencias.filter((a) => a.dia_semana.trim().toUpperCase() === "QUINTA")
+    const assistenciasDomingos = assistencias.filter((a) => a.dia_semana.trim().toUpperCase() === "DOMINGO")
 
     const cell = (extra?: React.CSSProperties): React.CSSProperties => ({
       border: "1px solid #d1d5db",
