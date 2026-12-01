@@ -173,18 +173,18 @@ export default function ServicoCampoPage() {
     buscarDadosApi,
   )
   const loading = carregandoSemana || carregandoCartas || carregandoSabado || carregandoDomingo
+  const erroAoCarregar = erroSemana || erroCartas || erroSabado || erroDomingo
 
   useEffect(() => { if (semanaData) setCampoSemana(semanaData) }, [semanaData])
   useEffect(() => { if (cartasData) setCampoCartas(cartasData) }, [cartasData])
   useEffect(() => { if (sabadoData) setCampoSabado(sabadoData) }, [sabadoData])
   useEffect(() => { if (domingoData) setCampoDomingo(domingoData) }, [domingoData])
   useEffect(() => {
-    const error = erroSemana || erroCartas || erroSabado || erroDomingo
-    if (error) {
-      console.error("Erro ao carregar dados do serviço de campo:", error)
-      toast.error("Não foi possível carregar os dados do serviço de campo")
+    if (erroAoCarregar) {
+      console.error("Erro ao carregar dados do serviço de campo:", erroAoCarregar)
+      toast.error("Não foi possível carregar os dados do serviço de campo", { id: "servico-campo-load-error" })
     }
-  }, [erroSemana, erroCartas, erroSabado, erroDomingo])
+  }, [erroAoCarregar])
 
   // Salvar campo durante a semana
   async function salvarCampoSemana(dia: string, publicador: Publicador | null, periodo: string, horario: string) {
@@ -354,10 +354,15 @@ export default function ServicoCampoPage() {
   // Segundo domingo do mês (índice 1 no array)
   const segundoDomingo = domingosDoMes[1] ?? null
 
-  if (loading) return <CenteredLoader />
+  if (loading && !erroAoCarregar) return <CenteredLoader />
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {erroAoCarregar && (
+        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          Não foi possível carregar uma ou mais seções. As demais continuam disponíveis; tente recarregar a página.
+        </p>
+      )}
       <div className="text-center">
         <h1 className="text-2xl font-bold text-foreground">Serviço de Campo</h1>
         <p className="text-muted-foreground">Gerencie as designações do ministério de campo</p>
