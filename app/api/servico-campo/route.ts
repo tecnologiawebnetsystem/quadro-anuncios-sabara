@@ -21,14 +21,42 @@ function jsonErro(mensagem: string, status = 400) {
 }
 
 export async function GET(request: NextRequest) {
-  const tipo = request.nextUrl.searchParams.get("tipo") as TipoCampo | null
+  const tipo = request.nextUrl.searchParams.get("tipo")
   const mes = request.nextUrl.searchParams.get("mes")
-  if (!tipo || !(tipo in tabelas) || !mes) return jsonErro("Parâmetros tipo e mes são obrigatórios")
+  if (!tipo || !mes) return jsonErro("Parâmetros tipo e mes são obrigatórios")
 
   const supabase = await createClient()
-  const colunaOrdenacao = tipo === "semana" ? "dia_semana" : "data"
+
+  if (tipo === "impressao") {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return jsonErro("Mês inválido")
+
+    const [ano, numeroMes] = mes.split("-").map(Number)
+    const proximoMes = numeroMes === 12 ? `${ano + 1}-01` : `${ano}-${String(numeroMes + 1).padStart(2, "0")}`
+    const [semana, sabado, domingo, cartas, visitas] = await Promise.all([
+      supabase.from("servico_campo_semana").select("*").eq("mes", mes).eq("ativo", true).not("dia_semana", "is", null).neq("dia_semana", ""),
+      supabase.from("servico_campo_sabado").select("*").eq("mes", mes).order("data"),
+      supabase.from("servico_campo_domingo").select("*").eq("mes", mes).order("data"),
+      supabase.from("servico_campo_cartas").select("*").eq("mes", mes).eq("ativo", true).order("data"),
+      supabase.from("visitas_sup_servico").select("id, data, grupo:grupos!grupo_id(nome)").gte("data", `${mes}-01`).lt("data", `${proximoMes}-01`).order("data"),
+    ])
+
+    const erro = semana.error || sabado.error || domingo.error || cartas.error || visitas.error
+    if (erro) return jsonErro(erro.message, 500)
+
+    return NextResponse.json({
+      semana: semana.data ?? [],
+      sabado: sabado.data ?? [],
+      domingo: domingo.data ?? [],
+      cartas: cartas.data ?? [],
+      visitas: visitas.data ?? [],
+    })
+  }
+
+  if (!(tipo in tabelas)) return jsonErro("Tipo de serviço inválido")
+  const tipoCampo = tipo as TipoCampo
+  const colunaOrdenacao = tipoCampo === "semana" ? "dia_semana" : "data"
   const { data, error } = await supabase
-    .from(tabelas[tipo])
+    .from(tabelas[tipoCampo])
     .select("*")
     .eq("mes", mes)
     .order(colunaOrdenacao, { ascending: true })
