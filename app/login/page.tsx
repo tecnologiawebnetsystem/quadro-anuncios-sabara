@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent } from "@/components/ui/card"
-import { ShieldCheck, Delete, Info } from "lucide-react"
+import { ShieldCheck, Delete, Info, ChevronRight, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AppIcon } from "@/components/ui/app-icon"
@@ -58,182 +57,210 @@ export default function LoginPage() {
     setErro(false)
   }
 
-  if (!mounted) {
-    return <div className="min-h-screen bg-[#1f4e79] flex items-center justify-center" />
-  }
-
   const perfilConfig = {
     administrador: {
       label: "Administrador",
       descricao: "Acesso completo ao sistema",
-      cor: "text-sky-400",
-      bgCor: "bg-sky-500/15",
-      borderCor: "border-sky-500/30",
+      cor: "text-sidebar-primary",
+      bgCor: "bg-sidebar-primary/10",
+      borderCor: "border-sidebar-primary/20",
       icon: ShieldCheck,
     },
   }
 
+  if (!mounted) {
+    return (
+      <main className="flex min-h-svh items-center justify-center bg-background px-6 py-8">
+        <div className="flex flex-col items-center gap-4 text-center" role="status" aria-live="polite">
+          <AppIcon size={56} className="rounded-2xl" />
+          <p className="text-sm text-muted-foreground">Preparando seu acesso...</p>
+        </div>
+      </main>
+    )
+  }
+
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-4"
+    <main
+      className="flex min-h-svh items-center justify-center bg-background px-4 py-6"
       style={{
-        background: "linear-gradient(135deg, #0f2550 0%, #1a3a6e 50%, #0f2550 100%)",
-        paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
-        paddingTop: "max(1rem, env(safe-area-inset-top))",
+        paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+        paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingLeft: "max(1rem, env(safe-area-inset-left))",
         paddingRight: "max(1rem, env(safe-area-inset-right))",
       }}
     >
-      <div className="w-full max-w-sm relative">
-        {/* Glow sutil */}
-        <div className="absolute inset-0 rounded-2xl bg-sky-400/10 blur-2xl pointer-events-none" />
-
-        <Card className="relative bg-[#1c3d77]/90 border-sky-700/40 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-sm">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent" />
-
-          <CardContent className="p-8">
-            {/* Logo */}
-            <div className="flex items-center gap-3 mb-8">
-              <AppIcon size={48} className="rounded-xl shadow-lg shadow-orange-900/40 flex-shrink-0" />
-              <div>
-                <p className="text-white font-bold text-base leading-none">Quadro de Anúncios</p>
-                <p className="text-sky-300/60 text-xs mt-0.5">Congregação Parque Sabará</p>
-              </div>
+      <section className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card shadow-2xl md:grid-cols-2">
+        <aside className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground md:flex xl:p-14">
+          <div className="flex items-center gap-4">
+            <AppIcon size={56} className="rounded-2xl" />
+            <div>
+              <p className="text-base font-semibold">Quadro de Anúncios</p>
+              <p className="mt-1 text-sm text-primary-foreground/70">Congregação Parque Sabará</p>
             </div>
+          </div>
 
-            {/* Título */}
-            <div className="mb-8">
-              <h1 className="text-3xl font-black text-white leading-tight">
-                Quadro de <span className="text-amber-400">Anúncios</span>
-              </h1>
-              <p className="text-sky-300/50 text-xs uppercase tracking-widest mt-1">
-                Congregação Parque Sabará
-              </p>
-            </div>
-
-            {/* Seleção de perfil */}
-            {!perfil ? (
-              <div className="rounded-xl border border-sky-700/40 overflow-hidden divide-y divide-sky-700/30">
-                {/* Público */}
-                <button
-                  onClick={() => router.push("/consulta")}
-                  className="w-full flex items-center gap-4 p-4 hover:bg-sky-600/10 transition-colors text-left"
-                >
-                  <div className="w-10 h-10 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center flex-shrink-0">
-                    <Info className="h-5 w-5 text-sky-400" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-white text-sm font-semibold">Consulta</p>
-                    <p className="text-sky-300/60 text-xs mt-0.5">Consultar o quadro de anúncios.</p>
-                  </div>
-                  <svg className="w-4 h-4 text-sky-500/50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-
-                {/* Administrador */}
-                <button
-                  onClick={() => setPerfil("administrador")}
-                  className="w-full flex items-center gap-4 p-4 hover:bg-sky-500/10 transition-colors text-left"
-                >
-                  <div className="w-10 h-10 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center flex-shrink-0">
-                    <ShieldCheck className="h-5 w-5 text-sky-400" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-white text-sm font-semibold">Administrador</p>
-                    <p className="text-sky-300/60 text-xs mt-0.5">Acesso completo ao sistema</p>
-                  </div>
-                  <svg className="w-4 h-4 text-sky-500/50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </div>
-            ) : (
-              /* Teclado numérico */
-              <div>
-                {(() => {
-                  const cfg = perfilConfig[perfil]
-                  const Icon = cfg.icon
-                  return (
-                    <div className="text-center mb-6">
-                      <div className={cn("w-12 h-12 rounded-xl border flex items-center justify-center mx-auto mb-3", cfg.bgCor, cfg.borderCor)}>
-                        <Icon className={cn("w-6 h-6", cfg.cor)} />
-                      </div>
-                      <p className="text-white font-semibold text-sm">{cfg.label}</p>
-                      <p className="text-sky-300/60 text-xs mt-1">Digite a senha de acesso</p>
-                    </div>
-                  )
-                })()}
-
-                {/* Indicadores */}
-                <div className="flex justify-center gap-3 mb-5">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "w-2.5 h-2.5 rounded-full transition-all duration-150",
-                        erro
-                          ? "bg-red-400"
-                          : i < senha.length
-                            ? "bg-amber-400"
-                            : "bg-sky-700/60"
-                      )}
-                    />
-                  ))}
-                </div>
-
-                {erro && (
-                  <p className="text-red-400 text-xs text-center mb-4">Senha incorreta</p>
-                )}
-
-                {/* Teclado */}
-                <div className="grid grid-cols-3 gap-2">
-                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
-                    <Button
-                      key={num}
-                      onClick={() => handleDigito(num)}
-                      variant="outline"
-                      className="h-14 text-xl font-bold border-sky-600/40 bg-sky-800/30 hover:bg-sky-600/30 hover:border-sky-400/60 text-white"
-                    >
-                      {num}
-                    </Button>
-                  ))}
-
-                  <Button
-                    onClick={() => { setPerfil(null); setSenha(""); setErro(false) }}
-                    variant="ghost"
-                    className="h-14 text-xs text-sky-300/60 hover:text-white hover:bg-sky-600/20"
-                  >
-                    Voltar
-                  </Button>
-
-                  <Button
-                    onClick={() => handleDigito("0")}
-                    variant="outline"
-                    className="h-14 text-xl font-bold border-sky-600/40 bg-sky-800/30 hover:bg-sky-600/30 hover:border-sky-400/60 text-white"
-                  >
-                    0
-                  </Button>
-
-                  <Button
-                    onClick={handleApagar}
-                    variant="ghost"
-                    className="h-14 text-sky-300/60 hover:text-white hover:bg-sky-600/20 flex items-center justify-center"
-                  >
-                    <Delete className="w-5 h-5" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <p className="text-sky-600/50 text-[10px] text-center uppercase tracking-widest mt-8">
-              InfoFlow v1.0
+          <div className="max-w-md py-12">
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.2em] text-sidebar-primary">
+              Parque Sabará
             </p>
-          </CardContent>
+            <h2 className="text-balance text-4xl font-semibold leading-tight xl:text-5xl">
+              Tudo da congregação, em um só lugar.
+            </h2>
+            <p className="mt-6 max-w-sm text-base leading-relaxed text-primary-foreground/75">
+              Acesse a programação, consulte as informações e mantenha o quadro organizado.
+            </p>
+          </div>
 
-          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-sky-500/30 to-transparent" />
-        </Card>
-      </div>
-    </div>
+          <p className="text-xs text-primary-foreground/60">Um espaço de informação para a congregação.</p>
+        </aside>
+
+        <div className="p-5 sm:p-8 lg:p-10 xl:p-12">
+          <div className="mb-8 flex items-center gap-3 md:hidden">
+            <AppIcon size={48} className="rounded-xl" />
+            <div>
+              <p className="font-semibold text-foreground">Quadro de Anúncios</p>
+              <p className="text-sm text-muted-foreground">Congregação Parque Sabará</p>
+            </div>
+          </div>
+
+          <header className="mb-7">
+            {perfil ? (
+              <button
+                type="button"
+                onClick={() => { setPerfil(null); setSenha(""); setErro(false) }}
+                className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Alterar acesso
+              </button>
+            ) : null}
+            <p className="mb-2 text-sm font-medium text-sidebar-primary">Acesso seguro</p>
+            <h1 className="text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              {perfil ? "Acesso do administrador" : "Acesse o quadro"}
+            </h1>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+              {perfil ? "Digite o PIN de seis dígitos para continuar." : "Escolha como deseja acessar as informações da congregação."}
+            </p>
+          </header>
+
+          {!perfil ? (
+            <div className="flex flex-col gap-3" role="group" aria-label="Opções de acesso">
+              <button
+                type="button"
+                onClick={() => router.push("/consulta")}
+                className="group flex min-h-[76px] w-full items-center gap-4 rounded-2xl border border-border bg-background/40 p-4 text-left transition-colors hover:border-sidebar-primary/40 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sidebar-primary/20 bg-sidebar-primary/10 text-sidebar-primary">
+                  <Info className="size-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-foreground">Consulta</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">Consulte o quadro de anúncios.</span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPerfil("administrador")}
+                className="group flex min-h-[76px] w-full items-center gap-4 rounded-2xl border border-border bg-background/40 p-4 text-left transition-colors hover:border-sidebar-primary/40 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sidebar-primary/20 bg-sidebar-primary/10 text-sidebar-primary">
+                  <ShieldCheck className="size-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-foreground">Administrador</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">Acesso completo ao sistema.</span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div>
+              {(() => {
+                const cfg = perfilConfig[perfil]
+                const Icon = cfg.icon
+                return (
+                  <div className="mb-5 flex items-center gap-3 rounded-2xl border border-border bg-background/40 p-4">
+                    <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl border", cfg.bgCor, cfg.borderCor)}>
+                      <Icon className={cn("size-5", cfg.cor)} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="font-semibold text-foreground">{cfg.label}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{cfg.descricao}</p>
+                    </div>
+                  </div>
+                )
+              })()}
+
+              <div
+                className="mb-4 flex min-h-10 items-center justify-center gap-3"
+                role="img"
+                aria-label={`${senha.length} de 6 dígitos digitados`}
+              >
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      "size-3 rounded-full transition-colors motion-reduce:transition-none",
+                      erro ? "bg-destructive" : i < senha.length ? "bg-sidebar-primary" : "bg-muted-foreground/35"
+                    )}
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
+
+              <p className="mb-3 min-h-5 text-center text-sm font-medium text-destructive" role="alert" aria-live="assertive">
+                {erro ? "Senha incorreta. Tente novamente." : ""}
+              </p>
+
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3" aria-label="Teclado numérico">
+                {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
+                  <Button
+                    key={num}
+                    type="button"
+                    onClick={() => handleDigito(num)}
+                    variant="outline"
+                    className="h-14 rounded-xl border-border bg-background/50 text-xl font-semibold text-foreground shadow-sm transition-colors hover:border-sidebar-primary/40 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:h-16"
+                  >
+                    {num}
+                  </Button>
+                ))}
+
+                <Button
+                  type="button"
+                  onClick={() => { setPerfil(null); setSenha(""); setErro(false) }}
+                  variant="ghost"
+                  className="h-14 rounded-xl text-sm text-muted-foreground hover:bg-muted hover:text-foreground sm:h-16"
+                >
+                  Voltar
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={() => handleDigito("0")}
+                  variant="outline"
+                  className="h-14 rounded-xl border-border bg-background/50 text-xl font-semibold text-foreground shadow-sm transition-colors hover:border-sidebar-primary/40 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:h-16"
+                >
+                  0
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={handleApagar}
+                  variant="ghost"
+                  aria-label="Apagar último dígito"
+                  className="h-14 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground sm:h-16"
+                >
+                  <Delete className="size-5" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <p className="mt-7 text-center text-xs text-muted-foreground/75">InfoFlow v1.0</p>
+        </div>
+      </section>
+    </main>
   )
 }
