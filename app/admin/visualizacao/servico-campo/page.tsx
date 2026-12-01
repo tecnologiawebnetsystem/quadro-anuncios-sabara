@@ -230,7 +230,7 @@ export default function ConsultaServicoCampoPage() {
                           }`}>
                             {item.periodo === "manha" ? "Manhã" : "Tarde"} {item.horario}
                           </span>
-                          {item.periodo === "tarde" && (item.local_tipo || item.local) && (
+                          {(item.local_tipo || item.local) && (
                             <div className="mt-1 text-xs text-zinc-400">
                               {item.local_tipo === "salao" ? "Salão do Reino" : item.local || "Local não informado"}
                             </div>

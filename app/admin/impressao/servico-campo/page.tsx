@@ -329,7 +329,7 @@ const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
                       <td style={cell({ fontWeight: "600" })}>{diasSemanaLabel[item.dia_semana]}</td>
                       <td style={cell({ fontSize: "14px", fontWeight: "500" })}>{item.dirigente_nome || "—"}</td>
                       <td style={cell({ textAlign: "center", fontWeight: "500" })}>{item.periodo === "manha" ? "Manhã" : "Tarde"} {item.horario}</td>
-                      <td style={cell({ textAlign: "center" })}>{item.periodo === "tarde" ? (item.local_tipo === "salao" ? "Salão do Reino" : item.local || "—") : "—"}</td>
+                      <td style={cell({ textAlign: "center" })}>{item.local_tipo === "salao" ? "Salão do Reino" : item.local || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
