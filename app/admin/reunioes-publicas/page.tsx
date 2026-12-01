@@ -217,8 +217,24 @@ export default function ReunioesPublicasPage() {
 
       toast.success("Salvo com sucesso")
     } catch (error) {
-      console.error("Erro ao salvar designação:", error)
-      const mensagem = error instanceof Error ? error.message : "Tente novamente."
+      const erroSupabase = typeof error === "object" && error !== null
+        ? error as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown }
+        : null
+      const mensagem = error instanceof Error
+        ? error.message
+        : typeof erroSupabase?.message === "string"
+          ? erroSupabase.message
+          : String(error)
+      const detalhes = {
+        data,
+        campo,
+        codigo: erroSupabase?.code,
+        mensagem,
+        detalhes: erroSupabase?.details,
+        dica: erroSupabase?.hint,
+      }
+
+      console.error("[v0] Falha ao salvar designação de Reunião Pública", detalhes, error)
       toast.error(`Não foi possível salvar: ${mensagem}`)
     }
   }
