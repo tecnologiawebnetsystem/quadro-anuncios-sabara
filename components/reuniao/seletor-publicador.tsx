@@ -49,6 +49,31 @@ interface SeletorPublicadorProps {
   side?: "top" | "bottom" | "left" | "right"
 }
 
+let publicadoresPromise: Promise<Publicador[]> | null = null
+
+function carregarPublicadores(): Promise<Publicador[]> {
+  if (!publicadoresPromise) {
+    publicadoresPromise = fetch("/api/publicadores")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Erro ao buscar publicadores")
+        const data: PublicadorDB[] = await response.json()
+        return data.map((publicador) => ({
+          id: publicador.id,
+          nome: publicador.nome,
+          anciao: publicador.anciao ?? false,
+          servoMinisterial: publicador.servo_ministerial ?? false,
+          ativo: publicador.ativo,
+        }))
+      })
+      .catch((error) => {
+        publicadoresPromise = null
+        throw error
+      })
+  }
+
+  return publicadoresPromise
+}
+
 export function SeletorPublicador({
   value,
   onSelect,
@@ -61,34 +86,26 @@ export function SeletorPublicador({
   const [open, setOpen] = useState(false)
   const [publicadores, setPublicadores] = useState<Publicador[]>([])
   const [loading, setLoading] = useState(true)
+  const [erroCarregamento, setErroCarregamento] = useState(false)
   
-  // Carregar publicadores via API
   useEffect(() => {
-    async function carregarPublicadores() {
-      try {
-        const response = await fetch("/api/publicadores")
-        if (!response.ok) {
-          throw new Error("Erro ao buscar publicadores")
-        }
-        const data: PublicadorDB[] = await response.json()
-        // Converter para o formato esperado
-        const publicadoresConvertidos: Publicador[] = data.map(p => ({
-          id: p.id,
-          nome: p.nome,
-          anciao: p.anciao ?? false,
-          servoMinisterial: p.servo_ministerial ?? false,
-          ativo: p.ativo,
-          sexo: undefined,
-        }))
-        setPublicadores(publicadoresConvertidos)
-      } catch (error) {
-        console.error("[v0] Erro ao carregar publicadores:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
-    
+    let ativo = true
+
     carregarPublicadores()
+      .then((lista) => {
+        if (ativo) setPublicadores(lista)
+      })
+      .catch((error) => {
+        console.error("[v0] Erro ao carregar publicadores:", error)
+        if (ativo) setErroCarregamento(true)
+      })
+      .finally(() => {
+        if (ativo) setLoading(false)
+      })
+
+    return () => {
+      ativo = false
+    }
   }, [])
   
   // Filtrar publicadores baseado no filtro
@@ -149,7 +166,13 @@ export function SeletorPublicador({
         <Command className="bg-zinc-800">
           <CommandInput placeholder="Buscar publicador..." className="border-zinc-600 bg-zinc-800 text-white placeholder:text-zinc-400 caret-white" />
           <CommandList className="bg-zinc-800 max-h-[300px]">
-            <CommandEmpty className="py-4 text-center text-sm text-muted-foreground">Nenhum publicador encontrado.</CommandEmpty>
+            <CommandEmpty className="py-4 text-center text-sm text-muted-foreground">
+              {loading
+                ? "Carregando publicadores..."
+                : erroCarregamento
+                  ? "Não foi possível carregar os nomes. Recarregue a página."
+                  : "Nenhum publicador encontrado."}
+            </CommandEmpty>
             <CommandGroup className="bg-zinc-800">
               {/* Opção para limpar seleção */}
               {value && (
