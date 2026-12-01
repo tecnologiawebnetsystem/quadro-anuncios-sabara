@@ -56,10 +56,20 @@ export async function GET(request: NextRequest) {
   if (inicialError) return erro(inicialError.message, 500, inicialError.code)
 
   let mesData = mesResult.data
-  if (!mesData) {
+  if (!mesData && search.get("somenteLeitura") !== "true") {
     const { data, error } = await supabase.from("vida_ministerio_meses").insert({ mes, ano }).select().single()
     if (error) return erro(error.message, 500, error.code)
     mesData = data
+  }
+
+  if (!mesData) {
+    return NextResponse.json({
+      publicadores: publicadoresResult.data ?? [],
+      canticos: canticosResult.data ?? [],
+      mes: null,
+      semanas: [],
+      partes: [],
+    })
   }
 
   const { data: semanas, error: semanasError } = await supabase

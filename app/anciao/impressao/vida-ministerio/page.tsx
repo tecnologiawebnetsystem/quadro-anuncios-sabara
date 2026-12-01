@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useRef } from "react"
+import useSWR from "swr"
 import { ChevronLeft, ChevronRight, Gem, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintVidaMinisterio } from "@/components/impressao/print-layouts"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import "@/app/impressao/print-styles.css"
@@ -68,74 +68,37 @@ interface Cantico {
   descricao: string
 }
 
+interface DadosImpressao {
+  semanas: Semana[]
+  partes: Parte[]
+  canticos: Cantico[]
+}
+
+async function buscarDadosImpressao(url: string): Promise<DadosImpressao> {
+  const response = await fetch(url)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Não foi possível carregar os dados")
+  return {
+    semanas: result.semanas ?? [],
+    partes: (result.partes ?? []).map((parte: Parte) => ({
+      ...parte,
+      textos: Array.isArray(parte.textos) ? parte.textos : [],
+    })),
+    canticos: result.canticos ?? [],
+  }
+}
+
 export default function ImpressaoVidaMinisterioPage() {
   const [mesAtual, setMesAtual] = useState(new Date().getMonth() + 1)
   const [anoAtual, setAnoAtual] = useState(new Date().getFullYear())
-  const [semanas, setSemanas] = useState<Semana[]>([])
-  const [partes, setPartes] = useState<Parte[]>([])
-  const [canticos, setCanticos] = useState<Cantico[]>([])
-  const [loading, setLoading] = useState(true)
-
   const printRef = useRef<HTMLDivElement>(null)
-
-  const supabase = createClient()
-
-  const carregarDados = useCallback(async () => {
-    setLoading(true)
-    try {
-      const { data: canticosData } = await supabase
-        .from("canticos")
-        .select("id, numero, descricao")
-        .order("numero")
-      setCanticos(canticosData || [])
-
-      const { data: mes } = await supabase
-        .from("vida_ministerio_meses")
-        .select("*")
-        .eq("mes", mesAtual)
-        .eq("ano", anoAtual)
-        .single()
-
-      if (!mes) {
-        setSemanas([])
-        setPartes([])
-        return
-      }
-
-      const { data: semanasData } = await supabase
-        .from("vida_ministerio_semanas")
-        .select("*")
-        .eq("mes_id", mes.id)
-        .order("data_inicio")
-
-      setSemanas(semanasData || [])
-
-      if (semanasData && semanasData.length > 0) {
-        const { data: partesData } = await supabase
-          .from("vida_ministerio_partes")
-          .select("*")
-          .in("semana_id", semanasData.map((s) => s.id))
-          .order("ordem")
-
-        setPartes(
-          (partesData || []).map((p) => ({
-            ...p,
-            textos: Array.isArray(p.textos) ? p.textos : [],
-          }))
-        )
-      } else {
-        setPartes([])
-      }
-    } catch (error) {
-      console.error("Erro ao carregar dados:", error)
-    } finally {
-      setLoading(false)
-    }
-  }, [mesAtual, anoAtual, supabase])
-
-  useEffect(() => {
-    carregarDados()
-  }, [carregarDados])
+  const { data, error, isLoading } = useSWR<DadosImpressao>(
+    `/api/vida-ministerio?mes=${mesAtual}&ano=${anoAtual}&somenteLeitura=true`,
+    buscarDadosImpressao,
+  )
+  const semanas = data?.semanas ?? []
+  const partes = data?.partes ?? []
+  const canticos = data?.canticos ?? []
 
   const mesAnterior = () => {
     if (mesAtual === 1) { setMesAtual(12); setAnoAtual(anoAtual - 1) }
@@ -189,9 +152,14 @@ export default function ImpressaoVidaMinisterioPage() {
 
       {/* Área de conteúdo */}
       <div className="p-6 max-w-4xl mx-auto print:p-0 print:max-w-none">
-        {loading ? (
+        {isLoading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : error ? (
+          <div role="alert" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20 text-muted-foreground gap-3">
+            <Gem className="h-12 w-12 opacity-30" />
+            <p className="text-sm">Não foi possível carregar as semanas: {error.message}</p>
           </div>
         ) : semanas.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20 text-muted-foreground gap-3">
