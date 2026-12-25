@@ -42,12 +42,13 @@ interface Semana {
 }
 
 // Retorna a quinta-feira e o domingo da semana que começa no domingo dado
-function getDiasLimpeza(domingoSemana: Date): { quinta: Date; domingo: Date } {
-  // quinta = domingo + 4 dias
-  const quinta = addDays(domingoSemana, 4)
-  // domingo = domingo + 7 dias (próximo domingo, fim da semana)
-  const domingo = addDays(domingoSemana, 7)
-  return { quinta, domingo }
+function getDiasLimpeza(domingoSemana: Date): { primeiroDia: Date; segundoDia: Date; nomes: [string, string] } {
+  const usaQuartaESabado = domingoSemana >= new Date(2027, 0, 1)
+  return {
+    primeiroDia: addDays(domingoSemana, usaQuartaESabado ? 3 : 4),
+    segundoDia: addDays(domingoSemana, usaQuartaESabado ? 6 : 7),
+    nomes: usaQuartaESabado ? ["Qua", "Sáb"] : ["Qui", "Dom"],
+  }
 }
 
 export default function LimpezaSalaoPage() {
@@ -75,13 +76,12 @@ export default function LimpezaSalaoPage() {
       const inicioSemana = dataAtual
       const fimSemana = endOfWeek(dataAtual, { weekStartsOn: 0 })
 
-      // A semana pertence ao mês pela QUINTA-FEIRA de limpeza (inicio+4).
-      // Isso garante que a semana 5 de maio (Qui 29/05) aparece em maio,
-      // mesmo que o domingo de limpeza (01/06) caia em junho.
-      const quintaLimpeza = addDays(inicioSemana, 4)
-      const quintaNoMes = quintaLimpeza >= inicio && quintaLimpeza <= fim
+      // A partir de janeiro de 2027, a semana pertence ao mês pela quarta-feira;
+      // até dezembro de 2026, mantém-se a regra existente da quinta-feira.
+      const diaReferencia = addDays(inicioSemana, inicioSemana >= new Date(2027, 0, 1) ? 3 : 4)
+      const diaNoMes = diaReferencia >= inicio && diaReferencia <= fim
 
-      if (quintaNoMes) {
+      if (diaNoMes) {
         semanasDoMes.push({
           numero: numeroSemana,
           inicio: inicioSemana,
@@ -336,7 +336,7 @@ export default function LimpezaSalaoPage() {
           {semanas.map((semana) => {
             const designacao = getDesignacao(semana)
             const isSalvando = salvando === semana.numero
-            const { quinta, domingo } = getDiasLimpeza(semana.inicio)
+            const { primeiroDia, segundoDia, nomes } = getDiasLimpeza(semana.inicio)
 
             return (
               <Card
@@ -354,7 +354,7 @@ export default function LimpezaSalaoPage() {
                           Semana {semana.numero}
                         </span>
                         <p className="text-sm text-muted-foreground font-normal">
-                          Qui {format(quinta, "dd/MM", { locale: ptBR })} &amp; Dom {format(domingo, "dd/MM", { locale: ptBR })}
+                          {nomes[0]} {format(primeiroDia, "dd/MM", { locale: ptBR })} &amp; {nomes[1]} {format(segundoDia, "dd/MM", { locale: ptBR })}
                         </p>
                       </div>
                     </div>

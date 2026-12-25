@@ -986,16 +986,17 @@ interface LimpezaSalaoProps {
   meses?: LimpezaSalaoMes[]
 }
 
-// Retorna "Qui DD/MM & Dom DD/MM" com base no domingo de início da semana
+// Mostra os dias de reunião conforme a regra válida para a semana.
 const formatarPeriodoSemana = (inicio: string, _fim: string) => {
-  const domInicio = new Date(inicio + "T12:00:00")
-  const quinta = new Date(domInicio)
-  quinta.setDate(domInicio.getDate() + 4)
-  const domingo = new Date(domInicio)
-  domingo.setDate(domInicio.getDate() + 7)
+  const inicioSemana = new Date(inicio + "T12:00:00")
+  const novoCalendario = inicioSemana >= new Date(2027, 0, 1)
+  const primeiroDia = new Date(inicioSemana)
+  primeiroDia.setDate(inicioSemana.getDate() + (novoCalendario ? 3 : 4))
+  const segundoDia = new Date(inicioSemana)
+  segundoDia.setDate(inicioSemana.getDate() + (novoCalendario ? 6 : 7))
   const fmt = (d: Date) =>
     `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}`
-  return `Qui ${fmt(quinta)} / Dom ${fmt(domingo)}`
+  return `${novoCalendario ? "Qua" : "Qui"} ${fmt(primeiroDia)} / ${novoCalendario ? "Sáb" : "Dom"} ${fmt(segundoDia)}`
 }
 
 // Paleta de cores por mês — 4 variações distintas

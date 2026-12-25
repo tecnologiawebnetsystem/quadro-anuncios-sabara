@@ -80,32 +80,19 @@ export default function ImpressaoLimpezaSalaoPage() {
           .lte("data_inicio", ultimoDiaStr)
           .order("data_inicio", { ascending: true })
 
-        // Regra definitiva de pertencimento (impressão):
-        //
-        // Quando a quinta e o domingo caem no MESMO mês → usa qualquer um (quinta).
-        //
-        // Quando a quinta e o domingo caem em MESES DIFERENTES (semana cruzada):
-        //   → a semana vai para o mês do DOMINGO.
-        //
-        // Exemplos:
-        //   Qui 29/05 / Dom 01/06 → meses diferentes → mês do domingo = JUNHO
-        //   Qui 30/07 / Dom 02/08 → meses diferentes → mês do domingo = AGOSTO ✓
-        //   Qui 28/05 / Dom 31/05 → mesmo mês maio → MAIO ✓
-        //
-        // ATENÇÃO: para maio aparecer com 5 semanas, o cadastro da semana
-        // "Qui 29/05 / Dom 01/06" deve estar em JUNHO no banco.
-        // Se estiver em maio no banco, esta regra o moverá para junho na impressão.
+        // Até dezembro de 2026 a escala segue quinta/domingo; de janeiro de 2027
+        // em diante, quarta/sábado. Semanas que cruzam o mês pertencem ao mês
+        // do segundo dia da reunião.
         const data = (rawData || []).filter((item) => {
-          const dom = new Date(item.data_inicio + "T12:00:00")
-          const quinta = new Date(dom); quinta.setDate(dom.getDate() + 4)
-          const domingoLimpeza = new Date(dom); domingoLimpeza.setDate(dom.getDate() + 7)
-
-          // Verifica se quinta e domingo estão em meses diferentes
-          const cruzaMes = quinta.getMonth() !== domingoLimpeza.getMonth()
-            || quinta.getFullYear() !== domingoLimpeza.getFullYear()
-
-          // Se cruza mês → pertence ao mês do domingo; senão → mês da quinta
-          const dataReferencia = cruzaMes ? domingoLimpeza : quinta
+          const inicioSemana = new Date(item.data_inicio + "T12:00:00")
+          const novoCalendario = inicioSemana >= new Date(2027, 0, 1)
+          const primeiroDia = new Date(inicioSemana)
+          primeiroDia.setDate(inicioSemana.getDate() + (novoCalendario ? 3 : 4))
+          const segundoDia = new Date(inicioSemana)
+          segundoDia.setDate(inicioSemana.getDate() + (novoCalendario ? 6 : 7))
+          const cruzaMes = primeiroDia.getMonth() !== segundoDia.getMonth()
+            || primeiroDia.getFullYear() !== segundoDia.getFullYear()
+          const dataReferencia = cruzaMes ? segundoDia : primeiroDia
           return dataReferencia >= primeiroDiaDate && dataReferencia <= ultimoDiaDate
         })
 

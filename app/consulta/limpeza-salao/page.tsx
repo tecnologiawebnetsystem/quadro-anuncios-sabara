@@ -94,9 +94,15 @@ export default function ConsultaLimpezaSalaoPage() {
     }
   }
 
-  const formatarData = (data: string) => {
-    const d = new Date(data + "T12:00:00")
-    return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+  const getDiasLimpeza = (dataInicio: string) => {
+    const inicio = new Date(dataInicio + "T12:00:00")
+    const novoCalendario = inicio >= new Date(2027, 0, 1)
+    const primeiro = new Date(inicio)
+    primeiro.setDate(inicio.getDate() + (novoCalendario ? 3 : 4))
+    const segundo = new Date(inicio)
+    segundo.setDate(inicio.getDate() + (novoCalendario ? 6 : 7))
+    const formatar = (data: Date) => data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+    return `${novoCalendario ? "Qua" : "Qui"} ${formatar(primeiro)} & ${novoCalendario ? "Sáb" : "Dom"} ${formatar(segundo)}`
   }
 
   return (
@@ -171,7 +177,7 @@ export default function ConsultaLimpezaSalaoPage() {
                     <div>
                       <p className="text-sm text-zinc-400">Semana {d.semana}</p>
                       <p className="text-white font-medium">
-                        {formatarData(d.data_inicio)} a {formatarData(d.data_fim)}
+                        {getDiasLimpeza(d.data_inicio)}
                       </p>
                     </div>
                   </div>
