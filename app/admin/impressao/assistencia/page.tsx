@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { BarChart3, Loader2, Users, Monitor, TrendingUp } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -418,36 +417,22 @@ export default function ImpressaoAssistenciaPage() {
   const [rankingZoom, setRankingZoom] = useState<ZoomPublicador[]>([])
   const [loading,     setLoading]     = useState(true)
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   const carregarDados = useCallback(async () => {
     setLoading(true)
     try {
-      const [{ data: assistencia }, { data: zoom }] = await Promise.all([
-        supabase.from("assistencia_reunioes").select("*").order("data", { ascending: true }),
-        supabase
-          .from("assistencia_zoom_publicadores")
-          .select("publicador_nome")
-          .order("publicador_nome"),
-      ])
+      const response = await fetch("/api/impressao/assistencia")
+      if (!response.ok) throw new Error(`Falha ao carregar assistência (${response.status})`)
+      const { dados: assistencia, rankingZoom: ranking } = await response.json()
 
-      setDados(assistencia || [])
-
-      // Contagem local de aparições por nome
-      const contagem: Record<string, number> = {}
-      ;(zoom || []).forEach(r => {
-        contagem[r.publicador_nome] = (contagem[r.publicador_nome] || 0) + 1
-      })
-      const ranking = Object.entries(contagem)
-        .map(([publicador_nome, total]) => ({ publicador_nome, total }))
-        .sort((a, b) => b.total - a.total)
-      setRankingZoom(ranking)
+      setDados(assistencia ?? [])
+      setRankingZoom(ranking ?? [])
     } catch (err) {
-      console.error("[v0] Erro ao carregar assistência:", err)
+      console.error("Erro ao carregar assistência:", err)
     } finally {
       setLoading(false)
     }
-  }, [supabase])
+  }, [])
 
   useEffect(() => { carregarDados() }, [carregarDados])
 

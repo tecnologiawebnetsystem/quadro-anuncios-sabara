@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Flag, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import { PrintPioneiros, type PioneiroImpressao } from "@/components/impressao/print-pioneiros"
 import "@/app/impressao/print-styles.css"
@@ -11,25 +10,19 @@ export default function ImpressaoPioneirosPage() {
   const [pioneiros, setPioneiros] = useState<PioneiroImpressao[]>([])
   const [loading, setLoading] = useState(true)
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   const carregarDados = useCallback(async () => {
     setLoading(true)
     try {
-      const { data } = await supabase
-        .from("publicadores")
-        .select("id, nome, telefone, anciao, servo_ministerial")
-        .eq("ativo", true)
-        .eq("pioneiro_regular", true)
-        .order("nome", { ascending: true })
-
-      setPioneiros(data || [])
+      const response = await fetch("/api/impressao/publicadores?tipo=pioneiros")
+      if (!response.ok) throw new Error(`Falha ao carregar pioneiros (${response.status})`)
+      setPioneiros(await response.json())
     } catch (error) {
       console.error("Erro ao carregar pioneiros:", error)
     } finally {
       setLoading(false)
     }
-  }, [supabase])
+  }, [])
 
   useEffect(() => {
     carregarDados()

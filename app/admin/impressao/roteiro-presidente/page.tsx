@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { ChevronLeft, ChevronRight, ClipboardList, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintRoteiroPresidente } from "@/components/impressao/print-layouts"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import "@/app/impressao/print-styles.css"
@@ -77,60 +76,29 @@ export default function ImpressaoRoteiroPresidentePage() {
   const [loading, setLoading] = useState(true)
 
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   const carregarDados = useCallback(async () => {
     setLoading(true)
     try {
-      const { data: canticosData } = await supabase
-        .from("canticos")
-        .select("id, numero, descricao")
-        .order("numero")
-      setCanticos(canticosData || [])
+      const mes = `${anoAtual}-${String(mesAtual).padStart(2, "0")}`
+      const response = await fetch(`/api/impressao/roteiro-presidente?mes=${mes}`)
+      if (!response.ok) throw new Error(`Falha ao carregar dados (${response.status})`)
+      const dados = await response.json()
 
-      const { data: mes } = await supabase
-        .from("vida_ministerio_meses")
-        .select("*")
-        .eq("mes", mesAtual)
-        .eq("ano", anoAtual)
-        .single()
-
-      if (!mes) {
-        setSemanas([])
-        setPartes([])
-        return
-      }
-
-      const { data: semanasData } = await supabase
-        .from("vida_ministerio_semanas")
-        .select("*")
-        .eq("mes_id", mes.id)
-        .order("data_inicio")
-
-      setSemanas(semanasData || [])
-
-      if (semanasData && semanasData.length > 0) {
-        const { data: partesData } = await supabase
-          .from("vida_ministerio_partes")
-          .select("*")
-          .in("semana_id", semanasData.map((s) => s.id))
-          .order("ordem")
-
-        setPartes(
-          (partesData || []).map((p) => ({
-            ...p,
-            textos: Array.isArray(p.textos) ? p.textos : [],
-          }))
-        )
-      } else {
-        setPartes([])
-      }
+      setCanticos(dados.canticos ?? [])
+      setSemanas(dados.semanas ?? [])
+      setPartes(
+        (dados.partes ?? []).map((p: Parte) => ({
+          ...p,
+          textos: Array.isArray(p.textos) ? p.textos : [],
+        }))
+      )
     } catch (error) {
       console.error("Erro ao carregar dados:", error)
     } finally {
       setLoading(false)
     }
-  }, [mesAtual, anoAtual, supabase])
+  }, [mesAtual, anoAtual])
 
   useEffect(() => {
     carregarDados()

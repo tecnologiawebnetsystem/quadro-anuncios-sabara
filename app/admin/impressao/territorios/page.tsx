@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Printer, MapPin, ChevronDown, Loader2, Map, CheckCircle2, Clock } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import "@/app/impressao/print-styles.css"
 
@@ -399,17 +398,19 @@ export default function ImpressaoTerritoriosPage() {
   const [filtroStatus, setFiltroStatus] = useState("todos")
   const [modo, setModo] = useState<"lista" | "cartoes" | "fotos">("lista")
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   const carregar = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase
-      .from("territorios")
-      .select("*")
-      .order("numero", { ascending: true })
-    setTerritorios(data || [])
-    setLoading(false)
-  }, [supabase])
+    try {
+      const response = await fetch("/api/territorios")
+      if (!response.ok) throw new Error(`Falha ao carregar territórios (${response.status})`)
+      setTerritorios(await response.json())
+    } catch (error) {
+      console.error("Erro ao carregar territórios:", error)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => { carregar() }, [carregar])
 

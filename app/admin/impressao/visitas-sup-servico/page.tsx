@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import { PrintVisitasSupServico } from "@/components/impressao/print-layouts"
 import "@/app/impressao/print-styles.css"
@@ -22,14 +21,15 @@ export default function ImpressaoVisitasSupServicoPage() {
 
   useEffect(() => {
     const carregarVisitas = async () => {
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from("visitas_sup_servico")
-        .select("id, data, created_at, anciao:publicadores!anciao_id(nome), grupo:grupos!grupo_id(nome)")
-        .order("created_at", { ascending: true })
-
-      if (!error) setVisitas((data || []) as unknown as Visita[])
-      setLoading(false)
+      try {
+        const response = await fetch("/api/impressao/visitas-sup-servico")
+        if (!response.ok) throw new Error(`Falha ao carregar visitas (${response.status})`)
+        setVisitas((await response.json()) as Visita[])
+      } catch (error) {
+        console.error("Erro ao carregar visitas do superintendente:", error)
+      } finally {
+        setLoading(false)
+      }
     }
 
     carregarVisitas()
