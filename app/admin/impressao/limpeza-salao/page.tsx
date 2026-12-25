@@ -35,6 +35,7 @@ export default function ImpressaoLimpezaSalaoPage() {
   const [anoAtual, setAnoAtual] = useState(hoje.getFullYear())
   const [meses4, setMeses4] = useState<LimpezaSalaoMes[]>([])
   const [loading, setLoading] = useState(true)
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null)
 
   const printRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()
@@ -49,6 +50,7 @@ export default function ImpressaoLimpezaSalaoPage() {
 
   const carregarDados = useCallback(async () => {
     setLoading(true)
+    setErroCarregamento(null)
     try {
       const resultado: LimpezaSalaoMes[] = []
       for (let i = 0; i < 4; i++) {
@@ -73,12 +75,24 @@ export default function ImpressaoLimpezaSalaoPage() {
         const inicioRangeStr = inicioRangeDate.toISOString().slice(0, 10)
         const ultimoDiaStr   = `${anoLoop}-${String(mesLoop).padStart(2, "0")}-${String(ultimoDia).padStart(2, "0")}`
 
-        const { data: rawData } = await supabase
+        const { data: rawData, error: erroEscalas } = await supabase
           .from("limpeza_salao")
-          .select("id, semana, data_inicio, data_fim, grupo_nome, limpeza_semanal_grupo_nome, sem_reuniao, motivo_sem_reuniao, grupos:grupo_id(local), limpeza_semanal_grupos:limpeza_semanal_grupo_id(local)")
+          .select("id, semana, data_inicio, data_fim, grupo_id, grupo_nome, limpeza_semanal_grupo_id, limpeza_semanal_grupo_nome, sem_reuniao, motivo_sem_reuniao")
           .gte("data_inicio", inicioRangeStr)
           .lte("data_inicio", ultimoDiaStr)
           .order("data_inicio", { ascending: true })
+
+        if (erroEscalas) throw erroEscalas
+
+        const idsGrupos = Array.from(new Set(
+          (rawData || []).flatMap((item) => [item.grupo_id, item.limpeza_semanal_grupo_id])
+            .filter((id): id is string => Boolean(id)),
+        ))
+        const { data: grupos, error: erroGrupos } = idsGrupos.length > 0
+          ? await supabase.from("grupos").select("id, local").in("id", idsGrupos)
+          : { data: [], error: null }
+        if (erroGrupos) console.error("Erro ao buscar locais dos grupos:", erroGrupos)
+        const locaisPorGrupo = new Map((grupos || []).map((grupo) => [grupo.id, grupo.local]))
 
         // Até dezembro de 2026 a escala segue quinta/domingo; de janeiro de 2027
         // em diante, quarta/sábado. Semanas que cruzam o mês pertencem ao mês
@@ -112,11 +126,12 @@ export default function ImpressaoLimpezaSalaoPage() {
         }
         const escalasDedup = Array.from(vistos.values())
           .sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .map((item: any) => ({
+          .map((item) => ({
             ...item,
-            grupo_local: item.grupos?.local ?? null,
-            limpeza_semanal_grupo_local: item.limpeza_semanal_grupos?.local ?? null,
+            grupo_local: item.grupo_id ? locaisPorGrupo.get(item.grupo_id) ?? null : null,
+            limpeza_semanal_grupo_local: item.limpeza_semanal_grupo_id
+              ? locaisPorGrupo.get(item.limpeza_semanal_grupo_id) ?? null
+              : null,
           }))
 
         resultado.push({ mes: mesLoop, ano: anoLoop, escalas: escalasDedup })
@@ -124,6 +139,7 @@ export default function ImpressaoLimpezaSalaoPage() {
       setMeses4(resultado)
     } catch (error) {
       console.error("Erro ao carregar dados de limpeza:", error)
+      setErroCarregamento("Não foi possível carregar as designações. Atualize a página ou tente novamente mais tarde.")
     } finally {
       setLoading(false)
     }
@@ -194,6 +210,10 @@ export default function ImpressaoLimpezaSalaoPage() {
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : erroCarregamento ? (
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive">
+            {erroCarregamento}
           </div>
         ) : (
           <>
