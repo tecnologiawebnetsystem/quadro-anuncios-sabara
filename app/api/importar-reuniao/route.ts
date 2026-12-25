@@ -16,7 +16,7 @@ export async function POST(req: Request) {
 
 Analise o texto a seguir e extraia as informações da reunião. O texto pode ser de duas fontes:
 
-1. **Reunião de Vida e Ministério Cristão (quinta-feira)**: 
+1. **Reunião de Vida e Ministério Cristão** (quinta-feira até 2026; quarta-feira a partir de janeiro de 2027):
    - Tem seções: "TESOUROS DA PALAVRA DE DEUS", "FAÇA SEU MELHOR NO MINISTÉRIO", "NOSSA VIDA CRISTÃ"
    - Inclui cânticos inicial, do meio e final
    - Cada parte tem título e tempo em minutos

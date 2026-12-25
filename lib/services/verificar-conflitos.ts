@@ -31,7 +31,7 @@ export async function verificarConflitosNaData(data: string): Promise<Conflito[]
         designacoesPorPessoa[nome].push({
           tipo: 'Equipe Técnica',
           funcao,
-          detalhes: e.dia_semana === 'quinta' ? 'Meio de Semana' : 'Fim de Semana'
+          detalhes: e.dia_semana === 'quinta' || e.dia_semana === 'quarta' ? 'Meio de Semana' : 'Fim de Semana'
         })
       }
       
@@ -43,9 +43,10 @@ export async function verificarConflitosNaData(data: string): Promise<Conflito[]
     })
   }
   
-  // Buscar Vida e Ministério (se for quinta)
-  const dataObj = new Date(data)
-  if (dataObj.getDay() === 4) { // Quinta-feira
+  // Buscar Vida e Ministério: quinta até 2026, quarta a partir de 2027.
+  const dataObj = new Date(`${data}T12:00:00`)
+  const diaVidaMinisterio = dataObj >= new Date(2027, 0, 1) ? 3 : 4
+  if (dataObj.getDay() === diaVidaMinisterio) {
     const { data: vidaMinisterio } = await supabase
       .from('vida_ministerio_designacoes')
       .select('*, vida_ministerio_semanas!inner(data_inicio, data_fim)')
@@ -142,15 +143,16 @@ export async function verificarConflitosNoMes(mes: string): Promise<Conflito[]> 
     datas.push(format(new Date(ano, mesNum - 1, dia), 'yyyy-MM-dd'))
   }
   
-  // Verificar conflitos em cada data de reunião (quinta e domingo)
+  // Verificar conflitos no dia vigente de Vida e Ministério e nos domingos.
   const conflitos: Conflito[] = []
   
   for (const data of datas) {
-    const dataObj = new Date(data)
+    const dataObj = new Date(`${data}T12:00:00`)
     const diaSemana = dataObj.getDay()
     
-    // Apenas verificar quintas (4) e domingos (0)
-    if (diaSemana === 4 || diaSemana === 0) {
+    // Verificar o dia de Vida e Ministério vigente e os domingos.
+    const diaVidaMinisterio = dataObj >= new Date(2027, 0, 1) ? 3 : 4
+    if (diaSemana === diaVidaMinisterio || diaSemana === 0) {
       const conflitosData = await verificarConflitosNaData(data)
       conflitos.push(...conflitosData)
     }

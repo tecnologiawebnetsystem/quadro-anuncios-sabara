@@ -17,16 +17,16 @@ export async function GET(request: NextRequest) {
   const dataObj = new Date(data + "T12:00:00")
   const diaSemana = dataObj.getDay() // 0=dom, 1=seg, 2=ter, 3=qua, 4=qui, 5=sex, 6=sab
   const nomeDia = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"][diaSemana]
+  const inicioMudancaVidaMinisterio = new Date("2027-01-01T00:00:00")
+  const diaVidaMinisterio = dataObj >= inicioMudancaVidaMinisterio ? 3 : 4
+  const diaReuniaoVidaMinisterio = diaSemana === diaVidaMinisterio
+  const diaReuniaoMeioSemana = diaReuniaoVidaMinisterio
   const mes = data.substring(0, 7) // YYYY-MM
 
   // Calcular data_inicio (domingo de início da semana) para buscar limpeza.
-  // A semana de limpeza começa sempre no domingo anterior à quinta.
-  //   quinta (dia 4): retrocede 4 dias → domingo de início
-  //   domingo (dia 0): retrocede 7 dias → domingo de início da semana
-  //   Ex: Qui 07/05 → data_inicio 03/05; Dom 10/05 → data_inicio 03/05
   let dataInicioLimpeza: string | null = null
-  if (diaSemana === 4) {
-    const d = new Date(dataObj); d.setDate(d.getDate() - 4)
+  if (diaReuniaoMeioSemana) {
+    const d = new Date(dataObj); d.setDate(d.getDate() - (diaSemana === 3 ? 3 : 4))
     dataInicioLimpeza = d.toISOString().slice(0, 10)
   } else if (diaSemana === 0) {
     const d = new Date(dataObj); d.setDate(d.getDate() - 7)
@@ -85,8 +85,8 @@ export async function GET(request: NextRequest) {
           .eq("data", data)
       : Promise.resolve({ data: [] }),
 
-    // Equipe técnica (quinta=4 ou domingo=0)
-    diaSemana === 4 || diaSemana === 0
+    // Equipe técnica (dia da reunião de meio de semana ou domingo)
+    diaReuniaoMeioSemana || diaSemana === 0
       ? supabase
           .from("equipe_tecnica")
           .select("*")
@@ -94,8 +94,8 @@ export async function GET(request: NextRequest) {
           .maybeSingle()
       : Promise.resolve({ data: null }),
 
-    // Semana de Vida e Ministério (cobre quinta=4)
-    diaSemana === 4
+    // Semana de Vida e Ministério
+    diaReuniaoVidaMinisterio
       ? supabase
           .from("vida_ministerio_semanas")
           .select("*")

@@ -498,8 +498,9 @@ export default function ConsultaPage() {
   }
 
   const getVidaMinisterioDia = (data: Date): VidaMinisterioSemana | undefined => {
-    // Vida e Ministério é na quinta-feira (dia 4)
-    if (getDay(data) !== 4) return undefined
+    // A reunião acontece às quintas até 2026 e às quartas a partir de 2027.
+    const diaReuniao = data >= new Date(2027, 0, 1) ? 3 : 4
+    if (getDay(data) !== diaReuniao) return undefined
     const dataStr = format(data, "yyyy-MM-dd")
     return vidaMinisterioSemanas.find(vm => dataStr >= vm.data_inicio && dataStr <= vm.data_fim)
   }
