@@ -397,9 +397,10 @@ function BlocoReuniaoDomingo({ reuniao }: { reuniao: ReuniaoPublica }) {
 
 // ─── Pílulas de resumo do dia ─────────────────────────────────────────────────
 
-function PilulasDia({ programacao, isDiaVidaMinisterio, isDomingo, isSabado, isSegSex }: {
+function PilulasDia({ programacao, isDiaVidaMinisterio, isDiaReuniaoPublica, isDomingo, isSabado, isSegSex }: {
   programacao: ProgramacaoDia
   isDiaVidaMinisterio: boolean
+  isDiaReuniaoPublica: boolean
   isDomingo: boolean
   isSabado: boolean
   isSegSex: boolean
@@ -408,11 +409,11 @@ function PilulasDia({ programacao, isDiaVidaMinisterio, isDomingo, isSabado, isS
 
   if (isDiaVidaMinisterio && programacao.vidaMinisterio.semana && !programacao.vidaMinisterio.semana.sem_reuniao)
     pilulas.push({ label: "Reunião", cor: "#1d4ed8" })
-  if (isDomingo)
+  if (isDiaReuniaoPublica)
     pilulas.push({ label: "Reunião", cor: "#b45309" })
   if ((isSegSex && programacao.campo.semana.length > 0) || (isSabado && programacao.campo.sabado.length > 0) || (isDomingo && programacao.campo.domingo.length > 0))
     pilulas.push({ label: "Campo", cor: "#15803d" })
-  if ((isDiaVidaMinisterio || isDomingo) && programacao.equipe)
+  if ((isDiaVidaMinisterio || isDiaReuniaoPublica) && programacao.equipe)
     pilulas.push({ label: "Equipe Técnica", cor: "#6d28d9" })
   if ((isDiaVidaMinisterio || isDomingo) && programacao.limpezaSalao)
     pilulas.push({ label: "Limpeza", cor: "#0f766e" })
@@ -532,11 +533,12 @@ export default function ProgramacaoPage() {
   const isDiaVidaMinisterio = dSemana === diaVidaMinisterio
   const isDomingo = dSemana === 0
   const isSabado  = dSemana === 6
+  const isDiaReuniaoPublica = dataAtual >= "2027-01-01" ? isSabado : isDomingo
   const isSegSex  = dSemana >= 1 && dSemana <= 5
 
   // Badge do tipo de reunião no dia
   const badgeReuniao = isDiaVidaMinisterio ? { label: dataAtual >= "2027-01-01" ? "QUARTA-FEIRA" : "QUINTA-FEIRA", cor: "#2563eb" }
-    : isDomingo ? { label: "DOMINGO", cor: "#b45309" }
+    : isDiaReuniaoPublica ? { label: isSabado ? "SÁBADO" : "DOMINGO", cor: "#b45309" }
     : null
 
   return (
@@ -619,8 +621,8 @@ export default function ProgramacaoPage() {
               inicio.setDate(base.getDate() - offsetParaSeg + i)
               const dStr = toDateStr(inicio)
               const isAtivo = dStr === dataAtual
-              // na nova ordem: i=3 → Qui, i=6 → Dom
-              const isReuniaoDay = i === 3 || i === 6
+              const diaReuniao = dStr >= "2027-01-01" ? [3, 6] : [0, 4]
+              const isReuniaoDay = diaReuniao.includes(inicio.getDay())
               return (
                 <button
                   key={i}
@@ -671,6 +673,7 @@ export default function ProgramacaoPage() {
             <PilulasDia
               programacao={programacao}
               isDiaVidaMinisterio={isDiaVidaMinisterio}
+              isDiaReuniaoPublica={isDiaReuniaoPublica}
               isDomingo={isDomingo}
               isSabado={isSabado}
               isSegSex={isSegSex}
@@ -746,12 +749,12 @@ export default function ProgramacaoPage() {
               </>
             )}
 
-            {/* ── Reunião Domingo ── */}
-            {isDomingo && (
+            {/* ── Reunião pública de fim de semana ── */}
+            {isDiaReuniaoPublica && (
               <>
                 <Card
                   titulo="Reunião — Discurso Público"
-                  badge="Domingo"
+                  badge={isSabado ? "Sábado" : "Domingo"}
                   badgeCor="#b45309"
                   corBorda="#f59e0b"
                   corFundo="#78350f"

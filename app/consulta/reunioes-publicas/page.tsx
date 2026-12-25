@@ -34,20 +34,12 @@ interface AssistenciaReuniao {
   total: number
 }
 
-const mesesDisponiveis = [
-  { value: "2026-01", label: "Janeiro 2026" },
-  { value: "2026-02", label: "Fevereiro 2026" },
-  { value: "2026-03", label: "Março 2026" },
-  { value: "2026-04", label: "Abril 2026" },
-  { value: "2026-05", label: "Maio 2026" },
-  { value: "2026-06", label: "Junho 2026" },
-  { value: "2026-07", label: "Julho 2026" },
-  { value: "2026-08", label: "Agosto 2026" },
-  { value: "2026-09", label: "Setembro 2026" },
-  { value: "2026-10", label: "Outubro 2026" },
-  { value: "2026-11", label: "Novembro 2026" },
-  { value: "2026-12", label: "Dezembro 2026" },
-]
+const mesesDisponiveis = Array.from({ length: 24 }, (_, indice) => {
+  const data = new Date(2026, indice, 1)
+  const value = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}`
+  const label = data.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+  return { value, label: label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1) }
+})
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {
@@ -69,6 +61,11 @@ function formatarDataCurta(dataStr: string): string {
   return `${d}/${m}`
 }
 
+function nomeDiaReuniao(dataStr: string): string {
+  const data = new Date(`${dataStr}T12:00:00`)
+  return data.getDay() === 6 ? "Sábado" : "Domingo"
+}
+
 export default function ConsultaReunioesPublicasPage() {
   const [loading, setLoading] = useState(true)
   const { syncTrigger } = useSync()
@@ -78,7 +75,7 @@ export default function ConsultaReunioesPublicasPage() {
   const [designacoes, setDesignacoes] = useState<DesignacaoReuniao[]>([])
   const [discursos, setDiscursos] = useState<DiscursoPublico[]>([])
   const [assistenciaQuinta, setAssistenciaQuinta] = useState<AssistenciaReuniao[]>([])
-  const [assistenciaDomingo, setAssistenciaDomingo] = useState<AssistenciaReuniao[]>([])
+  const [assistenciaFimDeSemana, setAssistenciaFimDeSemana] = useState<AssistenciaReuniao[]>([])
   
   // Estado para navegação de meses
   const [mesAtualIndex, setMesAtualIndex] = useState(() => calcularIndiceMesAtual())
@@ -131,16 +128,16 @@ export default function ConsultaReunioesPublicasPage() {
       } catch (e) { console.error("Erro assistência quinta:", e) }
 
       try {
-        const { data: assistenciaDomingoData, error } = await supabase
+        const { data: assistenciaFimDeSemanaData, error } = await supabase
           .from("assistencia_reunioes")
           .select("*")
           .eq("mes", mesAtual.value)
-          .eq("dia_semana", "domingo")
+          .in("dia_semana", ["domingo", "sabado"])
           .gte("data", dataInicio)
           .lte("data", dataFim)
           .order("data", { ascending: true })
         if (error) console.error("Erro assistência domingo:", error)
-        else setAssistenciaDomingo(assistenciaDomingoData ?? [])
+        else setAssistenciaFimDeSemana(assistenciaFimDeSemanaData ?? [])
       } catch (e) { console.error("Erro assistência domingo:", e) }
 
       setLoading(false)
@@ -166,10 +163,10 @@ export default function ConsultaReunioesPublicasPage() {
   }, [assistenciaQuinta])
 
   const totaisDomingo = useMemo(() => {
-    const presencial = assistenciaDomingo.reduce((acc, a) => acc + (a.presencial || 0), 0)
-    const zoom = assistenciaDomingo.reduce((acc, a) => acc + (a.zoom || 0), 0)
+    const presencial = assistenciaFimDeSemana.reduce((acc, a) => acc + (a.presencial || 0), 0)
+    const zoom = assistenciaFimDeSemana.reduce((acc, a) => acc + (a.zoom || 0), 0)
     return { presencial, zoom, total: presencial + zoom }
-  }, [assistenciaDomingo])
+  }, [assistenciaFimDeSemana])
 
   if (loading) return <CenteredLoader />
 
@@ -227,7 +224,7 @@ export default function ConsultaReunioesPublicasPage() {
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{formatarData(d.data)}</span>
-                          <span className="text-xs text-muted-foreground">Domingo</span>
+                          <span className="text-xs text-muted-foreground">{nomeDiaReuniao(d.data)}</span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-foreground">{d.presidente_nome || "-"}</td>
@@ -267,7 +264,7 @@ export default function ConsultaReunioesPublicasPage() {
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{formatarData(d.data)}</span>
-                          <span className="text-xs text-muted-foreground">Domingo</span>
+                          <span className="text-xs text-muted-foreground">{nomeDiaReuniao(d.data)}</span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-foreground">{d.tema || "-"}</td>
@@ -289,7 +286,7 @@ export default function ConsultaReunioesPublicasPage() {
       )}
 
       {/* ASSISTÊNCIA ÀS REUNIÕES */}
-      {(assistenciaQuinta.length > 0 || assistenciaDomingo.length > 0) && (
+      {(assistenciaQuinta.length > 0 || assistenciaFimDeSemana.length > 0) && (
         <Card className="border-0 bg-card/50">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -346,15 +343,15 @@ export default function ConsultaReunioesPublicasPage() {
               )}
 
               {/* Domingo */}
-              {assistenciaDomingo.length > 0 && (
+              {assistenciaFimDeSemana.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-3">Domingo</h3>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3">{assistenciaFimDeSemana.some((item) => item.dia_semana === "sabado") ? "Sábado" : "Domingo"}</h3>
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
                         <tr className="border-b border-zinc-700">
                           <th className="text-left py-2 px-2 text-sm text-muted-foreground w-24">Tipo</th>
-                          {assistenciaDomingo.map(a => (
+                          {assistenciaFimDeSemana.map(a => (
                             <th key={a.id} className="text-center py-2 px-2 text-sm text-muted-foreground">
                               {formatarDataCurta(a.data)}
                             </th>
@@ -365,7 +362,7 @@ export default function ConsultaReunioesPublicasPage() {
                       <tbody>
                         <tr className="border-b border-zinc-800/50">
                           <td className="py-3 px-2 text-sm font-medium">Presencial</td>
-                          {assistenciaDomingo.map(a => (
+                          {assistenciaFimDeSemana.map(a => (
                             <td key={a.id} className="py-3 px-2 text-center text-lg font-semibold text-foreground">
                               {a.presencial || "-"}
                             </td>
@@ -376,7 +373,7 @@ export default function ConsultaReunioesPublicasPage() {
                         </tr>
                         <tr>
                           <td className="py-3 px-2 text-sm font-medium">Zoom</td>
-                          {assistenciaDomingo.map(a => (
+                          {assistenciaFimDeSemana.map(a => (
                             <td key={a.id} className="py-3 px-2 text-center text-lg font-semibold text-foreground">
                               {a.zoom || "-"}
                             </td>
@@ -396,7 +393,7 @@ export default function ConsultaReunioesPublicasPage() {
       )}
 
       {/* Mensagem se não houver dados */}
-      {designacoes.length === 0 && discursos.length === 0 && assistenciaQuinta.length === 0 && assistenciaDomingo.length === 0 && (
+      {designacoes.length === 0 && discursos.length === 0 && assistenciaQuinta.length === 0 && assistenciaFimDeSemana.length === 0 && (
         <div className="text-center py-12">
           <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
           <p className="text-muted-foreground">Nenhuma informação cadastrada para {mesAtual.label}</p>

@@ -85,7 +85,7 @@ export default function ConsultaEquipeTecnicaPage() {
 
   const getDiaSemanaLabel = (dia: string) => {
     if (dia === "quarta") return "Quarta-feira 19h30"
-    if (dia === "sábado") return "Sábado 9h00"
+    if (dia === "sabado") return "Sábado 9h00"
     return dia === "quinta" ? "Quinta-feira 19h30" : "Domingo 9h00"
   }
 

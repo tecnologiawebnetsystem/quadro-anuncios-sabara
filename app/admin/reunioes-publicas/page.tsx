@@ -43,20 +43,12 @@ interface AssistenciaReuniao {
   zoom: number
 }
 
-const mesesDisponiveis = [
-  { value: "2026-01", label: "Janeiro 2026" },
-  { value: "2026-02", label: "Fevereiro 2026" },
-  { value: "2026-03", label: "Março 2026" },
-  { value: "2026-04", label: "Abril 2026" },
-  { value: "2026-05", label: "Maio 2026" },
-  { value: "2026-06", label: "Junho 2026" },
-  { value: "2026-07", label: "Julho 2026" },
-  { value: "2026-08", label: "Agosto 2026" },
-  { value: "2026-09", label: "Setembro 2026" },
-  { value: "2026-10", label: "Outubro 2026" },
-  { value: "2026-11", label: "Novembro 2026" },
-  { value: "2026-12", label: "Dezembro 2026" },
-]
+const mesesDisponiveis = Array.from({ length: 24 }, (_, indice) => {
+  const data = new Date(2026, indice, 1)
+  const value = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}`
+  const label = data.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+  return { value, label: label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1) }
+})
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {
@@ -299,11 +291,13 @@ export default function ReunioesPublicasPage() {
     if (mesAtualIndex < mesesDisponiveis.length - 1) setMesAtualIndex(mesAtualIndex + 1)
   }
 
-  // Gerar domingos e quintas do mês atual
-  const domingosDoMes = useMemo(() => {
+  // A reunião pública passa de domingo para sábado em janeiro de 2027.
+  const diaReuniaoFimDeSemana = mesAtual.value >= "2027-01" ? 6 : 0
+  const diaSemanaFimDeSemana = diaReuniaoFimDeSemana === 6 ? "sabado" : "domingo"
+  const diasReuniaoFimDeSemana = useMemo(() => {
     const [ano, mes] = mesAtual.value.split("-").map(Number)
-    return gerarDiasDoMes(ano, mes - 1, 0)
-  }, [mesAtual.value])
+    return gerarDiasDoMes(ano, mes - 1, diaReuniaoFimDeSemana)
+  }, [mesAtual.value, diaReuniaoFimDeSemana])
 
   const quintasDoMes = useMemo(() => {
     const [ano, mes] = mesAtual.value.split("-").map(Number)
@@ -365,14 +359,14 @@ export default function ReunioesPublicasPage() {
                   <div className="text-sm font-medium text-muted-foreground">Leitor de A Sentinela</div>
                 </div>
                 
-                {domingosDoMes.map((data) => {
+                {diasReuniaoFimDeSemana.map((data) => {
                   const registro = designacoes.find(d => d.data === data)
                   return (
                     <div key={data} className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-lg bg-zinc-800/30">
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-muted-foreground sm:hidden" />
                         <span className="font-medium text-foreground">{formatarData(data)}</span>
-                        <span className="text-xs text-muted-foreground">Domingo</span>
+                        <span className="text-xs text-muted-foreground">{diaReuniaoFimDeSemana === 6 ? "Sábado" : "Domingo"}</span>
                       </div>
                       <div>
                         <label className="text-xs text-muted-foreground sm:hidden mb-1 block">Presidente</label>
@@ -433,7 +427,7 @@ export default function ReunioesPublicasPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-  {domingosDoMes.map((data) => {
+  {diasReuniaoFimDeSemana.map((data) => {
   const registro = discursos.find(d => d.data === data)
   const statusReuniao = designacoes.find(d => d.data === data)
   return (
@@ -441,7 +435,7 @@ export default function ReunioesPublicasPage() {
   <div className="flex items-center gap-2">
   <Calendar className="h-4 w-4 text-muted-foreground" />
   <span className="font-medium text-foreground">{formatarData(data)}</span>
-  <span className="text-xs text-muted-foreground">Domingo</span>
+  <span className="text-xs text-muted-foreground">{diaReuniaoFimDeSemana === 6 ? "Sábado" : "Domingo"}</span>
   </div>
   <div className="space-y-2 rounded-md border border-zinc-700/70 bg-zinc-900/20 p-3">
   <label className="flex items-center gap-2 text-sm text-foreground">
@@ -620,12 +614,12 @@ export default function ReunioesPublicasPage() {
               </CardContent>
             </Card>
 
-            {/* Domingo */}
+            {/* Reunião de fim de semana */}
             <Card className="border-0 bg-card/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <BarChart3 className="h-5 w-5 text-blue-500" />
-                  Assistência às Reuniões - Domingo
+                  Assistência às Reuniões - {diaReuniaoFimDeSemana === 6 ? "Sábado" : "Domingo"}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -634,7 +628,7 @@ export default function ReunioesPublicasPage() {
                     <thead>
                       <tr className="border-b border-zinc-700">
                         <th className="text-left py-2 px-2 text-sm text-muted-foreground">Tipo</th>
-                        {domingosDoMes.map(data => (
+                        {diasReuniaoFimDeSemana.map(data => (
                           <th key={data} className="text-center py-2 px-2 text-sm text-muted-foreground">
                             {formatarDataCurta(data)}
                           </th>
@@ -644,8 +638,8 @@ export default function ReunioesPublicasPage() {
                     <tbody>
                       <tr className="border-b border-zinc-800">
                         <td className="py-3 px-2 text-sm font-medium">Presencial</td>
-                        {domingosDoMes.map(data => {
-                          const registro = assistencia.find(a => a.data === data && a.dia_semana === "domingo")
+                        {diasReuniaoFimDeSemana.map(data => {
+                          const registro = assistencia.find(a => a.data === data && a.dia_semana === diaSemanaFimDeSemana)
                           return (
                             <td key={data} className="py-2 px-1">
                               <Input
@@ -653,14 +647,14 @@ export default function ReunioesPublicasPage() {
                                 min="0"
                                 value={registro?.presencial || ""}
                                 onChange={(e) => setAssistencia(prev => {
-                                  const existe = prev.find(a => a.data === data && a.dia_semana === "domingo")
+                                  const existe = prev.find(a => a.data === data && a.dia_semana === diaSemanaFimDeSemana)
                                   if (existe) {
-                                    return prev.map(a => a.data === data && a.dia_semana === "domingo" 
+                                    return prev.map(a => a.data === data && a.dia_semana === diaSemanaFimDeSemana
                                       ? { ...a, presencial: parseInt(e.target.value) || 0 } : a)
                                   }
-                                  return [...prev, { data, mes: mesAtual.value, dia_semana: "domingo", presencial: parseInt(e.target.value) || 0, zoom: 0 } as AssistenciaReuniao]
+                                  return [...prev, { data, mes: mesAtual.value, dia_semana: diaSemanaFimDeSemana, presencial: parseInt(e.target.value) || 0, zoom: 0 } as AssistenciaReuniao]
                                 })}
-                                onBlur={(e) => salvarAssistencia(data, "domingo", "presencial", parseInt(e.target.value) || 0)}
+                                onBlur={(e) => salvarAssistencia(data, diaSemanaFimDeSemana, "presencial", parseInt(e.target.value) || 0)}
                                 className="w-16 text-center bg-zinc-800/50 border-zinc-700"
                               />
                             </td>
@@ -669,8 +663,8 @@ export default function ReunioesPublicasPage() {
                       </tr>
                       <tr>
                         <td className="py-3 px-2 text-sm font-medium">Zoom</td>
-                        {domingosDoMes.map(data => {
-                          const registro = assistencia.find(a => a.data === data && a.dia_semana === "domingo")
+                        {diasReuniaoFimDeSemana.map(data => {
+                          const registro = assistencia.find(a => a.data === data && a.dia_semana === diaSemanaFimDeSemana)
                           return (
                             <td key={data} className="py-2 px-1">
                               <Input
@@ -678,14 +672,14 @@ export default function ReunioesPublicasPage() {
                                 min="0"
                                 value={registro?.zoom || ""}
                                 onChange={(e) => setAssistencia(prev => {
-                                  const existe = prev.find(a => a.data === data && a.dia_semana === "domingo")
+                                  const existe = prev.find(a => a.data === data && a.dia_semana === diaSemanaFimDeSemana)
                                   if (existe) {
-                                    return prev.map(a => a.data === data && a.dia_semana === "domingo" 
+                                    return prev.map(a => a.data === data && a.dia_semana === diaSemanaFimDeSemana
                                       ? { ...a, zoom: parseInt(e.target.value) || 0 } : a)
                                   }
-                                  return [...prev, { data, mes: mesAtual.value, dia_semana: "domingo", presencial: 0, zoom: parseInt(e.target.value) || 0 } as AssistenciaReuniao]
+                                  return [...prev, { data, mes: mesAtual.value, dia_semana: diaSemanaFimDeSemana, presencial: 0, zoom: parseInt(e.target.value) || 0 } as AssistenciaReuniao]
                                 })}
-                                onBlur={(e) => salvarAssistencia(data, "domingo", "zoom", parseInt(e.target.value) || 0)}
+                                onBlur={(e) => salvarAssistencia(data, diaSemanaFimDeSemana, "zoom", parseInt(e.target.value) || 0)}
                                 className="w-16 text-center bg-zinc-800/50 border-zinc-700"
                               />
                             </td>
