@@ -101,15 +101,18 @@ export async function POST(request: Request) {
 
       // Gerar reuniões do mês
       const [ano, mesNum] = mes.split("-").map(Number)
-      const reunioes: { data: string; dia_semana: "quinta" | "domingo" }[] = []
-      const primeiroDia = new Date(ano, mesNum - 1, 1)
+      const reunioes: { data: string; dia_semana: "quinta" | "sabado" | "domingo" }[] = []
+      const diaReuniaoFimDeSemana = mes >= "2027-01" ? 6 : 0
       const ultimoDia = new Date(ano, mesNum, 0)
 
       for (let dia = 1; dia <= ultimoDia.getDate(); dia++) {
         const data = new Date(ano, mesNum - 1, dia)
         const diaSemana = data.getDay()
         if (diaSemana === 4) reunioes.push({ data: format(data, "yyyy-MM-dd"), dia_semana: "quinta" })
-        if (diaSemana === 0) reunioes.push({ data: format(data, "yyyy-MM-dd"), dia_semana: "domingo" })
+        if (diaSemana === diaReuniaoFimDeSemana) reunioes.push({
+          data: format(data, "yyyy-MM-dd"),
+          dia_semana: diaReuniaoFimDeSemana === 6 ? "sabado" : "domingo",
+        })
       }
 
       // Usar IA para distribuir de forma inteligente
@@ -123,7 +126,7 @@ Regras:
 3. Alternar entre reunioes
 
 Responda APENAS com JSON:
-{ "escala": [{ "data": "yyyy-MM-dd", "dia_semana": "quinta|domingo", "indicador1_id": "id", "indicador1_nome": "nome", ... }] }`,
+{ "escala": [{ "data": "yyyy-MM-dd", "dia_semana": "quinta|sabado|domingo", "indicador1_id": "id", "indicador1_nome": "nome", ... }] }`,
         prompt: `Reunioes: ${JSON.stringify(reunioes)}
 Publicadores: ${JSON.stringify(publicadores.map(p => ({ id: p.id, nome: p.nome, participacoes: contagem[p.id] || 0 })))}`
       })

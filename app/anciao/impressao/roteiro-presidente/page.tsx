@@ -158,7 +158,7 @@ export default function ImpressaoRoteiroPresidentePage() {
             </div>
             <div>
               <h1 className="text-base font-bold">Roteiro do Presidente</h1>
-              <p className="text-xs text-muted-foreground">Reunião de quinta-feira — com espaço para anotações</p>
+              <p className="text-xs text-muted-foreground">Reunião de {anoAtual >= 2027 ? "quarta-feira" : "quinta-feira"} — com espaço para anotações</p>
             </div>
           </div>
           <div className="flex items-center gap-2 ml-4">

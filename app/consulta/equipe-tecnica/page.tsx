@@ -21,20 +21,18 @@ interface EquipeTecnica {
   som_nome: string | null
 }
 
-const meses = [
-  { valor: "2026-01", label: "Janeiro 2026" },
-  { valor: "2026-02", label: "Fevereiro 2026" },
-  { valor: "2026-03", label: "Março 2026" },
-  { valor: "2026-04", label: "Abril 2026" },
-  { valor: "2026-05", label: "Maio 2026" },
-  { valor: "2026-06", label: "Junho 2026" },
-  { valor: "2026-07", label: "Julho 2026" },
-  { valor: "2026-08", label: "Agosto 2026" },
-  { valor: "2026-09", label: "Setembro 2026" },
-  { valor: "2026-10", label: "Outubro 2026" },
-  { valor: "2026-11", label: "Novembro 2026" },
-  { valor: "2026-12", label: "Dezembro 2026" },
+const nomesMeses = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ]
+const meses = Array.from({ length: 10 * 12 }, (_, indice) => {
+  const ano = 2026 + Math.floor(indice / 12)
+  const mes = indice % 12
+  return {
+    valor: `${ano}-${String(mes + 1).padStart(2, "0")}`,
+    label: `${nomesMeses[mes]} ${ano}`,
+  }
+})
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {
@@ -86,6 +84,8 @@ export default function ConsultaEquipeTecnicaPage() {
   }
 
   const getDiaSemanaLabel = (dia: string) => {
+    if (dia === "quarta") return "Quarta-feira 19h30"
+    if (dia === "sabado") return "Sábado 9h00"
     return dia === "quinta" ? "Quinta-feira 19h30" : "Domingo 9h00"
   }
 
@@ -157,8 +157,8 @@ export default function ConsultaEquipeTecnicaPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-base font-medium text-white flex items-center justify-between">
                   <span>{formatarData(d.data)} - {getDiaSemanaLabel(d.dia_semana)}</span>
-                  <span className={`text-xs px-2 py-1 rounded ${d.dia_semana === "quinta" ? "bg-blue-600/20 text-blue-400" : "bg-purple-600/20 text-purple-400"}`}>
-                    {d.dia_semana === "quinta" ? "Meio de Semana" : "Fim de Semana"}
+                  <span className={`text-xs px-2 py-1 rounded ${d.dia_semana === "quinta" || d.dia_semana === "quarta" ? "bg-blue-600/20 text-blue-400" : "bg-purple-600/20 text-purple-400"}`}>
+                    {d.dia_semana === "quinta" || d.dia_semana === "quarta" ? "Meio de Semana" : "Fim de Semana"}
                   </span>
                 </CardTitle>
               </CardHeader>

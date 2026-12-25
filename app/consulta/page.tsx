@@ -282,36 +282,22 @@ export default function ConsultaPage() {
         const inicioLeitores = format(inicioSemana, "yyyy-MM-dd")
         const fimLeitores = format(fimSemana, "yyyy-MM-dd")
 
-        // A Presidência deve carregar independentemente dos demais cards.
-        const domingoSemana = format(endOfWeek(hoje, { weekStartsOn: 1 }), "yyyy-MM-dd")
-        console.log("[v0] Consulta: iniciando busca da presidência", {
-          hoje: hoje.toISOString(),
-          domingoSemana,
-          inicioBusca: `${domingoSemana}T00:00:00`,
-          fimBusca: format(addDays(endOfWeek(hoje, { weekStartsOn: 1 }), 1), "yyyy-MM-dd"),
-        })
+        // A reunião pública acontece no domingo até 2026 e no sábado desde 2027.
+        const diaReuniaoPublica = hoje >= new Date(2027, 0, 1) ? 5 : 6
+        const dataReuniaoPublica = format(addDays(inicioSemana, diaReuniaoPublica), "yyyy-MM-dd")
         const presidenciaResult = await supabase
           .from("reuniao_publica_designacoes")
           .select("data, presidente_nome")
-          .gte("data", `${domingoSemana}T00:00:00`)
-          .lt("data", format(addDays(endOfWeek(hoje, { weekStartsOn: 1 }), 1), "yyyy-MM-dd"))
+          .gte("data", `${dataReuniaoPublica}T00:00:00`)
+          .lt("data", format(addDays(new Date(`${dataReuniaoPublica}T12:00:00`), 1), "yyyy-MM-dd"))
           .not("presidente_nome", "is", null)
           .order("data", { ascending: true })
           .limit(1)
-        console.log("[v0] Consulta: resultado da presidência", {
-          erro: presidenciaResult.error,
-          quantidade: presidenciaResult.data?.length ?? 0,
-          registros: presidenciaResult.data,
-        })
         if (presidenciaResult.error) throw presidenciaResult.error
         const presidenteNome = presidenciaResult.data?.[0]?.presidente_nome ?? null
-        console.log("[v0] Consulta: estado da presidência", {
-          presidenteNome,
-          seraExibida: Boolean(presidenteNome),
-        })
         setPresidenteConferencia(presidenteNome ? {
           nome: presidenteNome,
-          data: domingoSemana,
+          data: dataReuniaoPublica,
         } : null)
 
         const eventosTemp: EventoCalendario[] = []
@@ -498,15 +484,16 @@ export default function ConsultaPage() {
   }
 
   const getVidaMinisterioDia = (data: Date): VidaMinisterioSemana | undefined => {
-    // Vida e Ministério é na quinta-feira (dia 4)
-    if (getDay(data) !== 4) return undefined
+    // A reunião acontece às quintas até 2026 e às quartas a partir de 2027.
+    const diaReuniao = data >= new Date(2027, 0, 1) ? 3 : 4
+    if (getDay(data) !== diaReuniao) return undefined
     const dataStr = format(data, "yyyy-MM-dd")
     return vidaMinisterioSemanas.find(vm => dataStr >= vm.data_inicio && dataStr <= vm.data_fim)
   }
 
   const getSentinelaDia = (data: Date): SentinelaSemana | undefined => {
-    // Sentinela é no domingo (dia 0)
-    if (getDay(data) !== 0) return undefined
+    const diaReuniaoPublica = data >= new Date(2027, 0, 1) ? 6 : 0
+    if (getDay(data) !== diaReuniaoPublica) return undefined
     const dataStr = format(data, "yyyy-MM-dd")
     return sentinelaSemanas.find(s => dataStr >= s.data_inicio && dataStr <= s.data_fim)
   }
@@ -690,7 +677,7 @@ export default function ConsultaPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {equipeSemana.map((reuniao, i) => {
-              const diaLabel = reuniao.dia_semana === "quinta" ? "Quinta-feira" : "Domingo"
+              const diaLabel = reuniao.dia_semana === "quinta" ? "Quinta-feira" : new Date(`${reuniao.data}T12:00:00`).getDay() === 6 ? "Sábado" : "Domingo"
               const [, mes, dia] = reuniao.data.split("-")
               return (
                 <div key={i} className="space-y-2 rounded-xl bg-zinc-800/40 p-3">
@@ -908,7 +895,8 @@ export default function ConsultaPage() {
                 const sentinela = mesAtual ? getSentinelaDia(dia) : undefined
                 const isSegunda = getDay(dia) === 1 && mesAtual
                 const isQuinta = getDay(dia) === 4 && mesAtual
-                const isDomingo = getDay(dia) === 0 && mesAtual
+                const diaReuniaoPublica = dia >= new Date(2027, 0, 1) ? 6 : 0
+                const isDiaReuniaoPublica = getDay(dia) === diaReuniaoPublica && mesAtual
                 const temTooltip = campo || isSegunda || vidaMinisterio || sentinela
                 
                 const handleInteracao = (e: React.MouseEvent | React.TouchEvent) => {
@@ -961,14 +949,14 @@ export default function ConsultaPage() {
                     onClick={handleClick}
                   >
                     {format(dia, "d")}
-                    {(evento || (isQuinta && vidaMinisterio) || (isDomingo && sentinela)) && (
+                    {(evento || (isQuinta && vidaMinisterio) || (isDiaReuniaoPublica && sentinela)) && (
                       <span className={cn(
                         "absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full",
                         evento?.tipo === "reuniao" && "bg-purple-500",
                         evento?.tipo === "discurso" && "bg-amber-500",
                         evento?.tipo === "campo" && "bg-green-500",
                         isQuinta && vidaMinisterio && !evento && "bg-blue-500",
-                        isDomingo && sentinela && !evento && "bg-red-500"
+                        isDiaReuniaoPublica && sentinela && !evento && "bg-red-500"
                       )} />
                     )}
                   </div>

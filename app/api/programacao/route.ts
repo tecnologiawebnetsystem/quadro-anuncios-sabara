@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
 // GET /api/programacao?data=2026-05-08
-// Retorna todos os dados do dia: campo, reunião quinta, reunião domingo, equipe técnica
+// Retorna os dados do dia, incluindo a reunião pública no domingo até 2026 e no sábado desde 2027.
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const data = searchParams.get("data")
@@ -17,16 +17,18 @@ export async function GET(request: NextRequest) {
   const dataObj = new Date(data + "T12:00:00")
   const diaSemana = dataObj.getDay() // 0=dom, 1=seg, 2=ter, 3=qua, 4=qui, 5=sex, 6=sab
   const nomeDia = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"][diaSemana]
+  const inicioMudancaVidaMinisterio = new Date("2027-01-01T00:00:00")
+  const diaVidaMinisterio = dataObj >= inicioMudancaVidaMinisterio ? 3 : 4
+  const diaReuniaoVidaMinisterio = diaSemana === diaVidaMinisterio
+  const diaReuniaoMeioSemana = diaReuniaoVidaMinisterio
+  const diaReuniaoPublica = dataObj >= new Date("2027-01-01T00:00:00") ? 6 : 0
+  const ehDiaReuniaoPublica = diaSemana === diaReuniaoPublica
   const mes = data.substring(0, 7) // YYYY-MM
 
   // Calcular data_inicio (domingo de início da semana) para buscar limpeza.
-  // A semana de limpeza começa sempre no domingo anterior à quinta.
-  //   quinta (dia 4): retrocede 4 dias → domingo de início
-  //   domingo (dia 0): retrocede 7 dias → domingo de início da semana
-  //   Ex: Qui 07/05 → data_inicio 03/05; Dom 10/05 → data_inicio 03/05
   let dataInicioLimpeza: string | null = null
-  if (diaSemana === 4) {
-    const d = new Date(dataObj); d.setDate(d.getDate() - 4)
+  if (diaReuniaoMeioSemana) {
+    const d = new Date(dataObj); d.setDate(d.getDate() - (diaSemana === 3 ? 3 : 4))
     dataInicioLimpeza = d.toISOString().slice(0, 10)
   } else if (diaSemana === 0) {
     const d = new Date(dataObj); d.setDate(d.getDate() - 7)
@@ -85,8 +87,8 @@ export async function GET(request: NextRequest) {
           .eq("data", data)
       : Promise.resolve({ data: [] }),
 
-    // Equipe técnica (quinta=4 ou domingo=0)
-    diaSemana === 4 || diaSemana === 0
+    // Equipe técnica no dia da reunião de meio de semana ou pública
+    diaReuniaoMeioSemana || ehDiaReuniaoPublica
       ? supabase
           .from("equipe_tecnica")
           .select("*")
@@ -94,8 +96,8 @@ export async function GET(request: NextRequest) {
           .maybeSingle()
       : Promise.resolve({ data: null }),
 
-    // Semana de Vida e Ministério (cobre quinta=4)
-    diaSemana === 4
+    // Semana de Vida e Ministério
+    diaReuniaoVidaMinisterio
       ? supabase
           .from("vida_ministerio_semanas")
           .select("*")
@@ -104,8 +106,8 @@ export async function GET(request: NextRequest) {
           .maybeSingle()
       : Promise.resolve({ data: null }),
 
-    // Reunião pública — designações (domingo)
-    diaSemana === 0
+    // Reunião pública — designações (domingo até 2026, sábado desde 2027)
+    ehDiaReuniaoPublica
       ? supabase
           .from("reuniao_publica_designacoes")
           .select("data, presidente_nome, leitor_sentinela_nome")
@@ -113,8 +115,8 @@ export async function GET(request: NextRequest) {
           .maybeSingle()
       : Promise.resolve({ data: null }),
 
-    // Reunião pública — discurso (domingo)
-    diaSemana === 0
+    // Reunião pública — discurso (domingo até 2026, sábado desde 2027)
+    ehDiaReuniaoPublica
       ? supabase
           .from("discursos_publicos")
           .select("*")
@@ -134,7 +136,7 @@ export async function GET(request: NextRequest) {
 
   // Se for quinta, buscar também as partes da reunião
   let partes: unknown[] = []
-  if (diaSemana === 4 && vidaSemana.data) {
+  if (diaReuniaoVidaMinisterio && vidaSemana.data) {
     const { data: partesData } = await supabase
       .from("vida_ministerio_partes")
       .select("*")

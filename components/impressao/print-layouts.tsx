@@ -747,14 +747,18 @@ export const PrintEquipeTecnica = forwardRef<HTMLDivElement, EquipeTecnicaProps>
           <tbody>
             {designacoes.map((d, i) => {
               const diaSemana = new Date(d.data + "T12:00:00").getDay()
+              const isQuarta = diaSemana === 3
+              const isSabado = diaSemana === 6
               const isQuinta = diaSemana === 4
               const isDomingo = diaSemana === 0
+              const siglaDia = isQuarta ? "QUA" : isSabado ? "SÁB" : isQuinta ? "QUI" : isDomingo ? "DOM" : "—"
+              const corDia = isQuarta ? "#2563eb" : isSabado ? "#16a34a" : isQuinta ? "#2563eb" : isDomingo ? "#16a34a" : "#6b7280"
               return (
               <tr key={d.id} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
                 <td style={{ padding: "4px 6px", border: "1px solid #e5e7eb", textAlign: "center", fontWeight: "bold", whiteSpace: "nowrap" }}>
                   <span style={{
                     display: "inline-block",
-                    backgroundColor: isQuinta ? "#2563eb" : isDomingo ? "#16a34a" : "#6b7280",
+                    backgroundColor: corDia,
                     color: "white",
                     borderRadius: "3px",
                     padding: "0px 3px",
@@ -763,7 +767,7 @@ export const PrintEquipeTecnica = forwardRef<HTMLDivElement, EquipeTecnicaProps>
                     marginRight: "4px",
                     verticalAlign: "middle",
                   }}>
-                    {isQuinta ? "QUI" : isDomingo ? "DOM" : "—"}
+                    {siglaDia}
                   </span>
                   {formatarData(d.data)}
                 </td>
@@ -986,16 +990,17 @@ interface LimpezaSalaoProps {
   meses?: LimpezaSalaoMes[]
 }
 
-// Retorna "Qui DD/MM & Dom DD/MM" com base no domingo de início da semana
+// Mostra os dias de reunião conforme a regra válida para a semana.
 const formatarPeriodoSemana = (inicio: string, _fim: string) => {
-  const domInicio = new Date(inicio + "T12:00:00")
-  const quinta = new Date(domInicio)
-  quinta.setDate(domInicio.getDate() + 4)
-  const domingo = new Date(domInicio)
-  domingo.setDate(domInicio.getDate() + 7)
+  const inicioSemana = new Date(inicio + "T12:00:00")
+  const novoCalendario = inicioSemana >= new Date(2027, 0, 1)
+  const primeiroDia = new Date(inicioSemana)
+  primeiroDia.setDate(inicioSemana.getDate() + (novoCalendario ? 3 : 4))
+  const segundoDia = new Date(inicioSemana)
+  segundoDia.setDate(inicioSemana.getDate() + (novoCalendario ? 6 : 7))
   const fmt = (d: Date) =>
     `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}`
-  return `Qui ${fmt(quinta)} / Dom ${fmt(domingo)}`
+  return `${novoCalendario ? "Qua" : "Qui"} ${fmt(primeiroDia)} / ${novoCalendario ? "Sáb" : "Dom"} ${fmt(segundoDia)}`
 }
 
 // Paleta de cores por mês — 4 variações distintas
@@ -1559,15 +1564,19 @@ export const PrintProgramacaoCongregacao = forwardRef<HTMLDivElement, Programaca
             <tbody>
               {designacoesTecnicas.map((d, i) => {
                 const diaSemana = new Date(d.data + "T12:00:00").getDay()
+                const isQuarta = diaSemana === 3
+                const isSabado = diaSemana === 6
                 const isQuinta = diaSemana === 4
                 const isDomingo = diaSemana === 0
+                const corDia = isQuarta || isQuinta ? "#2563eb" : isSabado || isDomingo ? "#16a34a" : "#6b7280"
+                const siglaDia = isQuarta ? "QUA" : isSabado ? "SÁB" : isQuinta ? "QUI" : isDomingo ? "DOM" : "—"
                 return (
                 <tr key={d.id} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
                   <td style={{ padding: "4px 6px", border: "1px solid #e5e7eb", textAlign: "center", fontWeight: "bold" }}>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
                       <span style={{
                         display: "inline-block",
-                        backgroundColor: isQuinta ? "#2563eb" : isDomingo ? "#16a34a" : "#6b7280",
+                    backgroundColor: corDia,
                         color: "white",
                         borderRadius: "4px",
                         padding: "0px 4px",
@@ -1575,7 +1584,7 @@ export const PrintProgramacaoCongregacao = forwardRef<HTMLDivElement, Programaca
                         fontWeight: "800",
                         letterSpacing: "0.3px",
                       }}>
-                        {isQuinta ? "QUI" : isDomingo ? "DOM" : "—"}
+                        {siglaDia}
                       </span>
                       {formatarDataCurta(d.data)}
                     </div>

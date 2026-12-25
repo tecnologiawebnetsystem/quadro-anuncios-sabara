@@ -32,29 +32,26 @@ interface EquipeTecnica {
 }
 
 // Gerar datas das reuniões para um mês específico
-function gerarReunioesDoMes(ano: number, mes: number): { data: string; dia_semana: "quinta" | "domingo" }[] {
-  const reunioes: { data: string; dia_semana: "quinta" | "domingo" }[] = []
-  const primeiroDia = new Date(ano, mes, 1)
+function gerarReunioesDoMes(ano: number, mes: number): { data: string; dia_semana: string }[] {
+  const reunioes: { data: string; dia_semana: string }[] = []
   const ultimoDia = new Date(ano, mes + 1, 0)
-  
+  const diaSemanaPrimario = ano >= 2027 ? 3 : 4
+  const diaSemanaSecundario = ano >= 2027 ? 6 : 0
+  const nomePrimario = ano >= 2027 ? "quarta" : "quinta"
+  const nomeSecundario = ano >= 2027 ? "sábado" : "domingo"
+
   for (let dia = 1; dia <= ultimoDia.getDate(); dia++) {
     const data = new Date(ano, mes, dia)
     const diaSemana = data.getDay()
-    
-    // Quinta-feira = 4, Domingo = 0
-    if (diaSemana === 4) {
-      reunioes.push({
-        data: data.toISOString().split("T")[0],
-        dia_semana: "quinta"
-      })
-    } else if (diaSemana === 0) {
-      reunioes.push({
-        data: data.toISOString().split("T")[0],
-        dia_semana: "domingo"
-      })
+    const dataFormatada = `${ano}-${String(mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`
+
+    if (diaSemana === diaSemanaPrimario) {
+      reunioes.push({ data: dataFormatada, dia_semana: nomePrimario })
+    } else if (diaSemana === diaSemanaSecundario) {
+      reunioes.push({ data: dataFormatada, dia_semana: nomeSecundario })
     }
   }
-  
+
   return reunioes
 }
 
@@ -65,20 +62,18 @@ function formatarData(dataStr: string): string {
 }
 
 // Lista de meses disponíveis
-const mesesDisponiveis = [
-  { value: "2026-01", label: "Janeiro 2026" },
-  { value: "2026-02", label: "Fevereiro 2026" },
-  { value: "2026-03", label: "Março 2026" },
-  { value: "2026-04", label: "Abril 2026" },
-  { value: "2026-05", label: "Maio 2026" },
-  { value: "2026-06", label: "Junho 2026" },
-  { value: "2026-07", label: "Julho 2026" },
-  { value: "2026-08", label: "Agosto 2026" },
-  { value: "2026-09", label: "Setembro 2026" },
-  { value: "2026-10", label: "Outubro 2026" },
-  { value: "2026-11", label: "Novembro 2026" },
-  { value: "2026-12", label: "Dezembro 2026" },
+const nomesMeses = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ]
+const mesesDisponiveis = Array.from({ length: 10 * 12 }, (_, indice) => {
+  const ano = 2026 + Math.floor(indice / 12)
+  const mes = indice % 12
+  return {
+    value: `${ano}-${String(mes + 1).padStart(2, "0")}`,
+    label: `${nomesMeses[mes]} ${ano}`,
+  }
+})
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {
@@ -321,25 +316,27 @@ export default function EquipeTecnicaPage() {
           {reunioesMes.map((reuniao) => {
             const chave = `${reuniao.data}-${reuniao.dia_semana}`
             const designacao = designacoes[chave] || {}
-            const isQuinta = reuniao.dia_semana === "quinta"
+            const isMeioDeSemana = reuniao.dia_semana === "quarta" || reuniao.dia_semana === "quinta"
+            const nomeDia = reuniao.dia_semana === "quarta" ? "Quarta-feira" : reuniao.dia_semana === "sábado" ? "Sábado" : reuniao.dia_semana === "quinta" ? "Quinta-feira" : "Domingo"
+            const horario = isMeioDeSemana ? "19h30" : "9h00"
             
             return (
               <Card key={chave} className="border-0 bg-card/50 shadow-sm">
                 <CardHeader className="pb-4">
                   <div className="flex items-center gap-3">
                     <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-                      isQuinta 
-                        ? "bg-gradient-to-br from-blue-500 to-blue-700" 
-                        : "bg-gradient-to-br from-orange-500 to-orange-700"
+                    isMeioDeSemana
+                      ? "bg-gradient-to-br from-blue-500 to-blue-700"
+                      : "bg-gradient-to-br from-orange-500 to-orange-700"
                     } shadow-lg`}>
                       <Users className="h-6 w-6 text-white" />
                     </div>
                     <div>
                       <CardTitle className="text-lg">
-                        {isQuinta ? "Quinta-feira" : "Domingo"}
+                        {nomeDia}
                       </CardTitle>
                       <p className="text-sm text-muted-foreground">
-                        {formatarData(reuniao.data)} {isQuinta ? "· 19h30" : "· 9h00"}
+                        {formatarData(reuniao.data)} · {horario}
                       </p>
                     </div>
                   </div>

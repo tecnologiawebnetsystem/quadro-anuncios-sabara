@@ -102,8 +102,9 @@ export default function ConsultaAssistenciaPage() {
             {reunioesMes.length ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {reunioesMes.map((reuniao) => {
-                  const domingo = parseISO(reuniao.data).getDay() === 0
-                  const cores = domingo
+                  const ehFimDeSemana = reuniao.dia_semana === "sabado" || reuniao.dia_semana === "domingo"
+                  const diaLabel = reuniao.dia_semana === "sabado" ? "Sábado" : reuniao.dia_semana === "domingo" ? "Domingo" : "Quinta-feira"
+                  const cores = ehFimDeSemana
                     ? {
                         card: "border-amber-300/30 bg-amber-400/10",
                         dia: "text-amber-200",
@@ -118,7 +119,7 @@ export default function ConsultaAssistenciaPage() {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <div>
-                            <p className={`text-[10px] font-bold uppercase tracking-wider ${cores.dia}`}>{domingo ? "Domingo" : "Quinta-feira"}</p>
+                            <p className={`text-[10px] font-bold uppercase tracking-wider ${cores.dia}`}>{diaLabel}</p>
                             <h2 className="text-base font-bold leading-tight">{format(parseISO(reuniao.data), "dd/MM")}</h2>
                           </div>
                         </div>
