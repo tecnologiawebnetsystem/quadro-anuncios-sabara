@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Users, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import { PrintPublicadores } from "@/components/impressao/print-publicadores"
 import "@/app/impressao/print-styles.css"
@@ -20,24 +19,19 @@ export default function ImpressaoPublicadoresPage() {
   const [publicadores, setPublicadores] = useState<PublicadorImpressao[]>([])
   const [loading, setLoading] = useState(true)
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   const carregarDados = useCallback(async () => {
     setLoading(true)
     try {
-      const { data } = await supabase
-        .from("publicadores")
-        .select("id, nome, anciao, servo_ministerial, pioneiro_regular, ativo")
-        .eq("ativo", true)
-        .order("nome", { ascending: true })
-
-      setPublicadores(data || [])
+      const response = await fetch("/api/impressao/publicadores")
+      if (!response.ok) throw new Error(`Falha ao carregar publicadores (${response.status})`)
+      setPublicadores(await response.json())
     } catch (error) {
       console.error("Erro ao carregar publicadores:", error)
     } finally {
       setLoading(false)
     }
-  }, [supabase])
+  }, [])
 
   useEffect(() => {
     carregarDados()

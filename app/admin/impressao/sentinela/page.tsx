@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { BookMarked, ChevronLeft, ChevronRight, Printer, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -68,8 +67,6 @@ export default function ImpressaoSentinelaPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [imprimindo, setImprimindo] = useState(false)
 
-  const supabase = createClient()
-
   const imprimir = async () => {
     setImprimindo(true)
     try {
@@ -84,60 +81,21 @@ export default function ImpressaoSentinelaPage() {
   const carregarDados = useCallback(async () => {
     setLoading(true)
     setErro(null)
-    const { data: mesesData, error: mesesError } = await supabase
-      .from("sentinela_meses")
-      .select("id, mes, ano")
-      .eq("ano", Number(ano))
-      .order("mes")
+    try {
+      const response = await fetch(`/api/impressao/sentinela?mes=${mes}&ano=${ano}`)
+      if (!response.ok) throw new Error(`Falha ao carregar estudos da Sentinela (${response.status})`)
+      const { estudos: estudosCarregados, paragrafos: paragrafosCarregados } = await response.json()
 
-    if (mesesError) {
+      setEstudos(estudosCarregados ?? [])
+      setParagrafos(paragrafosCarregados ?? [])
+      setSemanaId("todas")
+    } catch (error) {
+      console.error("Erro ao carregar dados da Sentinela:", error)
       setErro("Não foi possível carregar os estudos da Sentinela.")
+    } finally {
       setLoading(false)
-      return
     }
-
-    const mesesFiltrados = mesesData?.filter((item) => item.mes === Number(mes)) ?? []
-    const mesIds = mesesFiltrados.map((item) => item.id)
-
-    if (!mesIds.length) {
-      setEstudos([])
-      setParagrafos([])
-      setLoading(false)
-      return
-    }
-
-    const { data: estudosData, error: estudosError } = await supabase
-      .from("sentinela_estudos")
-      .select("id, numero_estudo, titulo, data_inicio, data_fim")
-      .in("mes_id", mesIds)
-      .order("data_inicio")
-
-    if (estudosError) {
-      setErro("Não foi possível carregar os estudos da Sentinela.")
-      setLoading(false)
-      return
-    }
-
-    const estudosCarregados = estudosData ?? []
-    const { data: paragrafosData, error: paragrafosError } = estudosCarregados.length
-      ? await supabase
-          .from("sentinela_paragrafos")
-          .select("id, estudo_id, numero, texto_base, pergunta, resposta, imagem_url, imagem_descricao, imagem_explicacao, ordem")
-          .in("estudo_id", estudosCarregados.map((estudo) => estudo.id))
-          .order("ordem")
-      : { data: [], error: null }
-
-    if (paragrafosError) {
-      setErro("Não foi possível carregar os parágrafos da Sentinela.")
-      setLoading(false)
-      return
-    }
-
-    setEstudos(estudosCarregados)
-    setParagrafos(paragrafosData ?? [])
-    setSemanaId("todas")
-    setLoading(false)
-  }, [ano, mes, supabase])
+  }, [ano, mes])
 
   useEffect(() => {
     carregarDados()

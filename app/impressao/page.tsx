@@ -19,8 +19,6 @@ import {
 } from "lucide-react"
 
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
-import { usePublicadoresSupabase } from "@/lib/hooks/use-publicadores-supabase"
 import {
   PrintVidaMinisterio,
   PrintSentinela,
@@ -82,11 +80,13 @@ export default function ImpressaoPage() {
   const [limpezaSalao4Meses, setLimpezaSalao4Meses] = useState<any[]>([])
   const [servicoCampo, setServicoCampo] = useState<any[]>([])
   const [visitasSupServico, setVisitasSupServico] = useState<any[]>([])
+  const [publicadores, setPublicadores] = useState<any[]>([])
+  const [grupos, setGrupos] = useState<any[]>([])
 
-  // Hook de publicadores para grupos
-  const { publicadores, grupos, getDirigente, getAuxiliar } = usePublicadoresSupabase()
-
-  const supabase = createClient()
+  const getDirigente = (grupoId: number) =>
+    publicadores.find((p) => p.grupo_id === grupoId && p.is_lider && p.ativo)
+  const getAuxiliar = (grupoId: number) =>
+    publicadores.find((p) => p.grupo_id === grupoId && p.is_auxiliar && p.ativo)
 
   // Carregar dados baseado no tipo selecionado
   const carregarDados = useCallback(async (tipo: string) => {
@@ -96,138 +96,62 @@ export default function ImpressaoPage() {
 
       switch (tipo) {
         case "vida-ministerio": {
-          const { data: mes } = await supabase
-            .from("vida_ministerio_meses")
-            .select("id")
-            .eq("mes", mesAtual)
-            .eq("ano", anoAtual)
-            .single()
-
-          if (mes) {
-            const { data: semanasData } = await supabase
-              .from("vida_ministerio_semanas")
-              .select("*")
-              .eq("mes_id", mes.id)
-              .order("data_inicio")
-
-            setSemanas(semanasData || [])
-
-            if (semanasData && semanasData.length > 0) {
-              const { data: partesData } = await supabase
-                .from("vida_ministerio_partes")
-                .select("*")
-                .in("semana_id", semanasData.map((s) => s.id))
-                .order("ordem")
-
-              setPartes(partesData || [])
-            }
+          const response = await fetch(`/api/impressao/roteiro-presidente?mes=${mesStr}`)
+          if (response.ok) {
+            const data = await response.json()
+            setSemanas(data.semanas ?? [])
+            setPartes(data.partes ?? [])
           }
           break
         }
 
         case "sentinela": {
-          const { data: mes } = await supabase
-            .from("sentinela_meses")
-            .select("id")
-            .eq("mes", mesAtual)
-            .eq("ano", anoAtual)
-            .single()
-
-          if (mes) {
-            const { data: estudosData } = await supabase
-              .from("sentinela_estudos")
-              .select("*")
-              .eq("mes_id", mes.id)
-              .order("numero_estudo")
-
-            const estudos = estudosData || []
-            setEstudos(estudos)
-            if (estudos.length > 0) {
-              const { data: paragrafosData } = await supabase
-                .from("sentinela_paragrafos")
-                .select("id, estudo_id, numero, texto_base, pergunta, resposta, imagem_url, imagem_descricao, imagem_explicacao, ordem")
-                .in("estudo_id", estudos.map((estudo) => estudo.id))
-                .order("ordem")
-              setParagrafosSentinela(paragrafosData || [])
-            } else {
-              setParagrafosSentinela([])
-            }
+          const response = await fetch(`/api/impressao/sentinela?mes=${mesAtual}&ano=${anoAtual}`)
+          if (response.ok) {
+            const data = await response.json()
+            setEstudos(data.estudos ?? [])
+            setParagrafosSentinela(data.paragrafos ?? [])
           }
           break
         }
 
         case "reunioes-publicas": {
-          const ultimoDia = new Date(Number(anoAtual), Number(mesAtual), 0).getDate()
-          const dataFim = `${mesStr}-${String(ultimoDia).padStart(2, "0")}`
-          const { data } = await supabase
-            .from("reunioes_publicas")
-            .select("*")
-            .gte("data", `${mesStr}-01`)
-            .lte("data", dataFim)
-            .order("data", { ascending: true })
-
-          setReunioesPublicas(data || [])
+          const response = await fetch(`/api/impressao/reunioes-publicas?mes=${mesStr}`)
+          if (response.ok) setReunioesPublicas(await response.json())
           break
         }
 
         case "equipe-tecnica": {
           const response = await fetch(`/api/equipe-tecnica?mes=${mesStr}`)
+          if (response.ok) setEquipeTecnica(await response.json())
+          break
+        }
+
+        case "grupos-estudo": {
+          const response = await fetch("/api/impressao/grupos-estudo")
           if (response.ok) {
             const data = await response.json()
-            setEquipeTecnica(data)
+            setPublicadores(data.publicadores ?? [])
+            setGrupos(data.grupos ?? [])
           }
           break
         }
 
         case "limpeza-salao": {
-          // Buscar os 4 meses a partir do mês selecionado
-          const meses4: any[] = []
-          for (let i = 0; i < 4; i++) {
-            const totalMeses = (mesAtual - 1) + i
-            const mesLoop = (totalMeses % 12) + 1
-            const anoLoop = anoAtual + Math.floor(totalMeses / 12)
-            const mesLoopStr = `${anoLoop}-${String(mesLoop).padStart(2, "0")}`
-
-            const { data: escalasLoop } = await supabase
-              .from("limpeza_salao")
-              .select("*")
-              .eq("mes", mesLoopStr)
-              .order("semana", { ascending: true })
-
-            meses4.push({
-              mes: mesLoop,
-              ano: anoLoop,
-              escalas: escalasLoop || [],
-            })
-          }
-          setLimpezaSalao4Meses(meses4)
+          const response = await fetch(`/api/limpeza-salao/impressao?mesInicio=${mesStr}`)
+          if (response.ok) setLimpezaSalao4Meses(await response.json())
           break
         }
 
         case "visitas-sup-servico": {
-          const ultimoDia = new Date(Number(anoAtual), Number(mesAtual), 0).getDate()
-          const dataFim = `${mesStr}-${String(ultimoDia).padStart(2, "0")}`
-          const { data } = await supabase
-            .from("visitas_sup_servico")
-            .select("id, data, anciao:publicadores!anciao_id(nome), grupo:grupos!grupo_id(nome)")
-            .gte("data", `${mesStr}-01`)
-            .lte("data", dataFim)
-            .order("data", { ascending: true })
-          setVisitasSupServico(data || [])
+          const response = await fetch(`/api/impressao/visitas-sup-servico?mes=${mesStr}`)
+          if (response.ok) setVisitasSupServico(await response.json())
           break
         }
 
         case "servico-campo": {
-          const ultimoDia = new Date(Number(anoAtual), Number(mesAtual), 0).getDate()
-          const dataFim = `${mesStr}-${String(ultimoDia).padStart(2, "0")}`
-          const { data } = await supabase
-            .from("servico_campo")
-            .select("*")
-            .gte("data", `${mesStr}-01`)
-            .lte("data", dataFim)
-            .order("data", { ascending: true })
-
-          setServicoCampo(data || [])
+          const response = await fetch(`/api/impressao/servico-campo?mes=${mesStr}`)
+          if (response.ok) setServicoCampo(await response.json())
           break
         }
       }
@@ -237,7 +161,7 @@ export default function ImpressaoPage() {
       setLoading(false)
       setPreviewVisible(true)
     }
-  }, [mesAtual, anoAtual, supabase])
+  }, [mesAtual, anoAtual])
 
   // Função de impressão
   const handlePrint = useReactToPrint({
@@ -247,11 +171,7 @@ export default function ImpressaoPage() {
 
   const handleSelecionarTipo = (tipo: string) => {
     setTipoSelecionado(tipo)
-    if (tipo === "grupos-estudo") {
-      setPreviewVisible(true)
-    } else {
-      carregarDados(tipo)
-    }
+    carregarDados(tipo)
   }
 
   const mesAnterior = () => {

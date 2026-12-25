@@ -50,7 +50,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import { createClient } from "@/lib/supabase/client"
 
 interface MenuItem {
   title: string
@@ -156,12 +155,13 @@ export function AdminSidebar() {
 
   useEffect(() => {
     async function loadStats() {
-      const supabase = createClient()
-      const { count: total } = await supabase.from("publicadores").select("*", { count: "exact", head: true }).eq("ativo", true)
-      const { count: anciaos } = await supabase.from("publicadores").select("*", { count: "exact", head: true }).eq("ativo", true).eq("anciao", true)
-      const { count: servos } = await supabase.from("publicadores").select("*", { count: "exact", head: true }).eq("ativo", true).eq("servo_ministerial", true)
-      const { count: pioneiros } = await supabase.from("publicadores").select("*", { count: "exact", head: true }).eq("ativo", true).eq("pioneiro_regular", true)
-      setStats({ totalPublicadores: total || 0, totalAnciaos: anciaos || 0, totalServos: servos || 0, totalPioneiros: pioneiros || 0 })
+      try {
+        const response = await fetch("/api/publicadores/contadores")
+        if (!response.ok) throw new Error(`Falha ao carregar contadores (${response.status})`)
+        setStats(await response.json())
+      } catch (error) {
+        console.error("Erro ao carregar contadores da barra lateral:", error)
+      }
     }
     loadStats()
   }, [])

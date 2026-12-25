@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { ChevronLeft, ChevronRight, Sparkles, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintLimpezaSalao } from "@/components/impressao/print-layouts"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import "@/app/impressao/print-styles.css"
@@ -38,7 +37,6 @@ export default function ImpressaoLimpezaSalaoPage() {
   const [erroCarregamento, setErroCarregamento] = useState<string | null>(null)
 
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   // Calcula o 4º mês do período
   const calcularMesFinal = () => {
@@ -52,90 +50,10 @@ export default function ImpressaoLimpezaSalaoPage() {
     setLoading(true)
     setErroCarregamento(null)
     try {
-      const resultado: LimpezaSalaoMes[] = []
-      for (let i = 0; i < 4; i++) {
-        const total = (mesAtual - 1) + i
-        const mesLoop = (total % 12) + 1
-        const anoLoop = anoAtual + Math.floor(total / 12)
-        const mesLoopStr = `${anoLoop}-${String(mesLoop).padStart(2, "0")}`
-
-        // Buscar semanas cujo dia de limpeza (quinta = inicio+4, ou domingo = inicio+7)
-        // cai dentro do mês. Para isso, o domingo de início pode começar até 7 dias
-        // antes do primeiro dia do mês (semana que "vaza" do mês anterior).
-        // Limite superior: semanas cujo domingo de início é até o último dia do mês
-        // (a quinta dessa semana cai no mês seguinte, mas filtramos abaixo).
-        const ultimoDia = new Date(anoLoop, mesLoop, 0).getDate()
-        const primeiroDiaDate = new Date(anoLoop, mesLoop - 1, 1)
-        const ultimoDiaDate  = new Date(anoLoop, mesLoop - 1, ultimoDia)
-
-        // Recua 7 dias para capturar semanas que começam no mês anterior mas têm
-        // a quinta ou o domingo dentro deste mês.
-        const inicioRangeDate = new Date(primeiroDiaDate)
-        inicioRangeDate.setDate(inicioRangeDate.getDate() - 7)
-        const inicioRangeStr = inicioRangeDate.toISOString().slice(0, 10)
-        const ultimoDiaStr   = `${anoLoop}-${String(mesLoop).padStart(2, "0")}-${String(ultimoDia).padStart(2, "0")}`
-
-        const { data: rawData, error: erroEscalas } = await supabase
-          .from("limpeza_salao")
-          .select("id, semana, data_inicio, data_fim, grupo_id, grupo_nome, limpeza_semanal_grupo_id, limpeza_semanal_grupo_nome, sem_reuniao, motivo_sem_reuniao")
-          .gte("data_inicio", inicioRangeStr)
-          .lte("data_inicio", ultimoDiaStr)
-          .order("data_inicio", { ascending: true })
-
-        if (erroEscalas) throw erroEscalas
-
-        const idsGrupos = Array.from(new Set(
-          (rawData || []).flatMap((item) => [item.grupo_id, item.limpeza_semanal_grupo_id])
-            .filter((id): id is string => Boolean(id)),
-        ))
-        const { data: grupos, error: erroGrupos } = idsGrupos.length > 0
-          ? await supabase.from("grupos").select("id, local").in("id", idsGrupos)
-          : { data: [], error: null }
-        if (erroGrupos) console.error("Erro ao buscar locais dos grupos:", erroGrupos)
-        const locaisPorGrupo = new Map((grupos || []).map((grupo) => [grupo.id, grupo.local]))
-
-        // Até dezembro de 2026 a escala segue quinta/domingo; de janeiro de 2027
-        // em diante, quarta/sábado. Semanas que cruzam o mês pertencem ao mês
-        // do segundo dia da reunião.
-        const data = (rawData || []).filter((item) => {
-          const inicioSemana = new Date(item.data_inicio + "T12:00:00")
-          const novoCalendario = inicioSemana >= new Date(2027, 0, 1)
-          const primeiroDia = new Date(inicioSemana)
-          primeiroDia.setDate(inicioSemana.getDate() + (novoCalendario ? 3 : 4))
-          const segundoDia = new Date(inicioSemana)
-          segundoDia.setDate(inicioSemana.getDate() + (novoCalendario ? 6 : 7))
-          const cruzaMes = primeiroDia.getMonth() !== segundoDia.getMonth()
-            || primeiroDia.getFullYear() !== segundoDia.getFullYear()
-          const dataReferencia = cruzaMes ? segundoDia : primeiroDia
-          return dataReferencia >= primeiroDiaDate && dataReferencia <= ultimoDiaDate
-        })
-
-        // Deduplicar por data_inicio: manter apenas um registro por semana,
-        // preferindo o que tem grupo_nome preenchido
-        const vistos = new Map<string, typeof data[0]>()
-        for (const item of (data || [])) {
-          const chave = item.data_inicio
-          if (!vistos.has(chave)) {
-            vistos.set(chave, item)
-          } else {
-            const existente = vistos.get(chave)!
-            if ((!existente.sem_reuniao && item.sem_reuniao) || (!existente.grupo_nome && item.grupo_nome && !item.sem_reuniao)) {
-              vistos.set(chave, item)
-            }
-          }
-        }
-        const escalasDedup = Array.from(vistos.values())
-          .sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
-          .map((item) => ({
-            ...item,
-            grupo_local: item.grupo_id ? locaisPorGrupo.get(item.grupo_id) ?? null : null,
-            limpeza_semanal_grupo_local: item.limpeza_semanal_grupo_id
-              ? locaisPorGrupo.get(item.limpeza_semanal_grupo_id) ?? null
-              : null,
-          }))
-
-        resultado.push({ mes: mesLoop, ano: anoLoop, escalas: escalasDedup })
-      }
+      const mesInicio = `${anoAtual}-${String(mesAtual).padStart(2, "0")}`
+      const response = await fetch(`/api/limpeza-salao/impressao?mesInicio=${mesInicio}`)
+      if (!response.ok) throw new Error(`Falha ao carregar designações (${response.status})`)
+      const resultado: LimpezaSalaoMes[] = await response.json()
       setMeses4(resultado)
     } catch (error) {
       console.error("Erro ao carregar dados de limpeza:", error)
@@ -143,7 +61,7 @@ export default function ImpressaoLimpezaSalaoPage() {
     } finally {
       setLoading(false)
     }
-  }, [mesAtual, anoAtual, supabase])
+  }, [mesAtual, anoAtual])
 
   useEffect(() => {
     carregarDados()
@@ -180,6 +98,7 @@ export default function ImpressaoLimpezaSalaoPage() {
           <div className="flex items-center gap-2 ml-4">
             <button
               onClick={mesAnterior}
+              aria-label="Período anterior"
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-accent"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -192,6 +111,7 @@ export default function ImpressaoLimpezaSalaoPage() {
             </div>
             <button
               onClick={mesProximo}
+              aria-label="Próximo período"
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-accent"
             >
               <ChevronRight className="h-4 w-4" />

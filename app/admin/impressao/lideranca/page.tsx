@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Shield, Loader2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
 import { PrintLideranca, type MembroLideranca } from "@/components/impressao/print-lideranca"
 import "@/app/impressao/print-styles.css"
@@ -12,19 +11,15 @@ export default function ImpressaoLiderancaPage() {
   const [servos, setServos] = useState<MembroLideranca[]>([])
   const [loading, setLoading] = useState(true)
   const printRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
 
   const carregarDados = useCallback(async () => {
     setLoading(true)
     try {
-      const { data } = await supabase
-        .from("publicadores")
-        .select("id, nome, telefone, data_batismo, anciao, servo_ministerial")
-        .eq("ativo", true)
-        .or("anciao.eq.true,servo_ministerial.eq.true")
-        .order("nome", { ascending: true })
+      const response = await fetch("/api/impressao/publicadores?tipo=lideranca")
+      if (!response.ok) throw new Error(`Falha ao carregar liderança (${response.status})`)
+      const data: MembroLideranca[] = await response.json()
 
-      const lista: MembroLideranca[] = (data || []).map((p: any) => ({
+      const lista: MembroLideranca[] = (data || []).map((p) => ({
         id: p.id,
         nome: p.nome,
         telefone: p.telefone ?? null,
@@ -40,7 +35,7 @@ export default function ImpressaoLiderancaPage() {
     } finally {
       setLoading(false)
     }
-  }, [supabase])
+  }, [])
 
   useEffect(() => { carregarDados() }, [carregarDados])
 
