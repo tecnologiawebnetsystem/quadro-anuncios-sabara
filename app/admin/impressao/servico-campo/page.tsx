@@ -184,7 +184,6 @@ export default function ImpressaoServicoCampoPage() {
             {/* Preview na tela */}
             <div className="print:hidden rounded-xl border border-border bg-card p-6">
               <PrintServicoCampo
-                ref={printRef}
                 mesNome={mesNome}
                 mesLabel={mes.label}
                 semanaOrdenada={semanaOrdenada}
@@ -242,7 +241,7 @@ const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
       semanaOrdenada.length > 0,
       campoCartas.length > 0,
       sabadosManha.length > 0,
-      sabadosTarde.length > 0,
+      mostrarSabadosTarde && sabadosTarde.length > 0,
       campoDomingo.length > 0
     ].filter(Boolean).length
 
