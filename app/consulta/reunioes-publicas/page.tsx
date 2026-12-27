@@ -115,30 +115,38 @@ export default function ConsultaReunioesPublicasPage() {
       } catch (e) { console.error("Erro discursos:", e) }
 
       try {
-        const { data: assistenciaQuintaData, error } = await supabase
+        // Registros antigos guardam o mês por nome ("Dezembro") e o dia com inicial
+        // maiúscula ("Quinta"), então filtramos apenas pelo intervalo de datas e
+        // normalizamos o dia da semana no cliente.
+        const { data: assistenciaData, error } = await supabase
           .from("assistencia_reunioes")
           .select("*")
-          .eq("mes", mesAtual.value)
-          .eq("dia_semana", "quinta")
           .gte("data", dataInicio)
           .lte("data", dataFim)
           .order("data", { ascending: true })
-        if (error) console.error("Erro assistência quinta:", error)
-        else setAssistenciaQuinta(assistenciaQuintaData ?? [])
-      } catch (e) { console.error("Erro assistência quinta:", e) }
-
-      try {
-        const { data: assistenciaFimDeSemanaData, error } = await supabase
-          .from("assistencia_reunioes")
-          .select("*")
-          .eq("mes", mesAtual.value)
-          .in("dia_semana", ["domingo", "sabado"])
-          .gte("data", dataInicio)
-          .lte("data", dataFim)
-          .order("data", { ascending: true })
-        if (error) console.error("Erro assistência domingo:", error)
-        else setAssistenciaFimDeSemana(assistenciaFimDeSemanaData ?? [])
-      } catch (e) { console.error("Erro assistência domingo:", e) }
+        if (error) console.error("Erro assistência:", error)
+        else {
+          const registros = (assistenciaData ?? []).map((registro) => ({
+            ...registro,
+            dia_semana: String(registro.dia_semana ?? "").toLowerCase(),
+          }))
+          // Alguns meses têm o mesmo dia cadastrado duas vezes (um registro zerado e
+          // outro com os números reais): mantemos um único registro por data/dia.
+          const porData = new Map<string, (typeof registros)[number]>()
+          for (const registro of registros) {
+            const chave = `${registro.data}|${registro.dia_semana}`
+            const existente = porData.get(chave)
+            if (!existente || (existente.presencial ?? 0) + (existente.zoom ?? 0) === 0) {
+              porData.set(chave, registro)
+            }
+          }
+          const unicos = Array.from(porData.values())
+          setAssistenciaQuinta(unicos.filter((registro) => registro.dia_semana === "quinta"))
+          setAssistenciaFimDeSemana(
+            unicos.filter((registro) => registro.dia_semana === "sabado" || registro.dia_semana === "domingo")
+          )
+        }
+      } catch (e) { console.error("Erro assistência:", e) }
 
       setLoading(false)
     }

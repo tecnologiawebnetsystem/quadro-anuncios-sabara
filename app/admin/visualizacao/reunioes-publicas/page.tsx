@@ -59,6 +59,10 @@ function formatarDataCurta(dataStr: string): string {
   return `${d}/${m}`
 }
 
+function nomeDiaReuniao(dataStr: string): string {
+  return new Date(`${dataStr}T12:00:00`).getDay() === 6 ? "Sábado" : "Domingo"
+}
+
 export default function ConsultaReunioesPublicasPage() {
   const [loading, setLoading] = useState(true)
   const { syncTrigger } = useSync()
@@ -68,7 +72,7 @@ export default function ConsultaReunioesPublicasPage() {
   const [designacoes, setDesignacoes] = useState<DesignacaoReuniao[]>([])
   const [discursos, setDiscursos] = useState<DiscursoPublico[]>([])
   const [assistenciaQuinta, setAssistenciaQuinta] = useState<AssistenciaReuniao[]>([])
-  const [assistenciaDomingo, setAssistenciaDomingo] = useState<AssistenciaReuniao[]>([])
+  const [assistenciaFimDeSemana, setAssistenciaFimDeSemana] = useState<AssistenciaReuniao[]>([])
   
   // Estado para navegação de meses
   const [mesAtualIndex, setMesAtualIndex] = useState(() => calcularIndiceMesAtual())
@@ -108,30 +112,38 @@ export default function ConsultaReunioesPublicasPage() {
       } catch (e) { console.error("Erro discursos:", e) }
 
       try {
-        const { data: assistenciaQuintaData, error } = await supabase
+        // Registros antigos guardam o mês por nome ("Dezembro") e o dia com inicial
+        // maiúscula ("Quinta"), então filtramos apenas pelo intervalo de datas e
+        // normalizamos o dia da semana no cliente.
+        const { data: assistenciaData, error } = await supabase
           .from("assistencia_reunioes")
           .select("*")
-          .eq("mes", mesAtual.value)
-          .eq("dia_semana", "quinta")
           .gte("data", dataInicio)
           .lte("data", dataFim)
           .order("data", { ascending: true })
-        if (error) console.error("Erro assistência quinta:", error)
-        else setAssistenciaQuinta(assistenciaQuintaData ?? [])
-      } catch (e) { console.error("Erro assistência quinta:", e) }
-
-      try {
-        const { data: assistenciaDomingoData, error } = await supabase
-          .from("assistencia_reunioes")
-          .select("*")
-          .eq("mes", mesAtual.value)
-          .eq("dia_semana", "domingo")
-          .gte("data", dataInicio)
-          .lte("data", dataFim)
-          .order("data", { ascending: true })
-        if (error) console.error("Erro assistência domingo:", error)
-        else setAssistenciaDomingo(assistenciaDomingoData ?? [])
-      } catch (e) { console.error("Erro assistência domingo:", e) }
+        if (error) console.error("Erro assistência:", error)
+        else {
+          const registros = (assistenciaData ?? []).map((registro) => ({
+            ...registro,
+            dia_semana: String(registro.dia_semana ?? "").toLowerCase(),
+          }))
+          // Alguns meses têm o mesmo dia cadastrado duas vezes (um registro zerado e
+          // outro com os números reais): mantemos um único registro por data/dia.
+          const porData = new Map<string, (typeof registros)[number]>()
+          for (const registro of registros) {
+            const chave = `${registro.data}|${registro.dia_semana}`
+            const existente = porData.get(chave)
+            if (!existente || (existente.presencial ?? 0) + (existente.zoom ?? 0) === 0) {
+              porData.set(chave, registro)
+            }
+          }
+          const unicos = Array.from(porData.values())
+          setAssistenciaQuinta(unicos.filter((registro) => registro.dia_semana === "quinta"))
+          setAssistenciaFimDeSemana(
+            unicos.filter((registro) => registro.dia_semana === "sabado" || registro.dia_semana === "domingo")
+          )
+        }
+      } catch (e) { console.error("Erro assistência:", e) }
 
       setLoading(false)
     }
@@ -155,11 +167,11 @@ export default function ConsultaReunioesPublicasPage() {
     return { presencial, zoom, total: presencial + zoom }
   }, [assistenciaQuinta])
 
-  const totaisDomingo = useMemo(() => {
-    const presencial = assistenciaDomingo.reduce((acc, a) => acc + (a.presencial || 0), 0)
-    const zoom = assistenciaDomingo.reduce((acc, a) => acc + (a.zoom || 0), 0)
+  const totaisFimDeSemana = useMemo(() => {
+    const presencial = assistenciaFimDeSemana.reduce((acc, a) => acc + (a.presencial || 0), 0)
+    const zoom = assistenciaFimDeSemana.reduce((acc, a) => acc + (a.zoom || 0), 0)
     return { presencial, zoom, total: presencial + zoom }
-  }, [assistenciaDomingo])
+  }, [assistenciaFimDeSemana])
 
   if (loading) return <CenteredLoader />
 
@@ -217,7 +229,7 @@ export default function ConsultaReunioesPublicasPage() {
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{formatarData(d.data)}</span>
-                          <span className="text-xs text-muted-foreground">Domingo</span>
+                          <span className="text-xs text-muted-foreground">{nomeDiaReuniao(d.data)}</span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-foreground">{d.presidente_nome || "-"}</td>
@@ -257,7 +269,7 @@ export default function ConsultaReunioesPublicasPage() {
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{formatarData(d.data)}</span>
-                          <span className="text-xs text-muted-foreground">Domingo</span>
+                          <span className="text-xs text-muted-foreground">{nomeDiaReuniao(d.data)}</span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-foreground">{d.tema || "-"}</td>
@@ -279,7 +291,7 @@ export default function ConsultaReunioesPublicasPage() {
       )}
 
       {/* ASSISTÊNCIA ÀS REUNIÕES */}
-      {(assistenciaQuinta.length > 0 || assistenciaDomingo.length > 0) && (
+      {(assistenciaQuinta.length > 0 || assistenciaFimDeSemana.length > 0) && (
         <Card className="border-0 bg-card/50">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -335,16 +347,18 @@ export default function ConsultaReunioesPublicasPage() {
                 </div>
               )}
 
-              {/* Domingo */}
-              {assistenciaDomingo.length > 0 && (
+              {/* Fim de semana */}
+              {assistenciaFimDeSemana.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-3">Domingo</h3>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3">
+                    {assistenciaFimDeSemana.some((item) => item.dia_semana === "sabado") ? "Sábado" : "Domingo"}
+                  </h3>
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
                         <tr className="border-b border-zinc-700">
                           <th className="text-left py-2 px-2 text-sm text-muted-foreground w-24">Tipo</th>
-                          {assistenciaDomingo.map(a => (
+                          {assistenciaFimDeSemana.map(a => (
                             <th key={a.id} className="text-center py-2 px-2 text-sm text-muted-foreground">
                               {formatarDataCurta(a.data)}
                             </th>
@@ -355,24 +369,24 @@ export default function ConsultaReunioesPublicasPage() {
                       <tbody>
                         <tr className="border-b border-zinc-800/50">
                           <td className="py-3 px-2 text-sm font-medium">Presencial</td>
-                          {assistenciaDomingo.map(a => (
+                          {assistenciaFimDeSemana.map(a => (
                             <td key={a.id} className="py-3 px-2 text-center text-lg font-semibold text-foreground">
                               {a.presencial || "-"}
                             </td>
                           ))}
                           <td className="py-3 px-2 text-center text-lg font-bold text-blue-500">
-                            {totaisDomingo.presencial}
+                            {totaisFimDeSemana.presencial}
                           </td>
                         </tr>
                         <tr>
                           <td className="py-3 px-2 text-sm font-medium">Zoom</td>
-                          {assistenciaDomingo.map(a => (
+                          {assistenciaFimDeSemana.map(a => (
                             <td key={a.id} className="py-3 px-2 text-center text-lg font-semibold text-foreground">
                               {a.zoom || "-"}
                             </td>
                           ))}
                           <td className="py-3 px-2 text-center text-lg font-bold text-blue-500">
-                            {totaisDomingo.zoom}
+                            {totaisFimDeSemana.zoom}
                           </td>
                         </tr>
                       </tbody>
@@ -386,7 +400,7 @@ export default function ConsultaReunioesPublicasPage() {
       )}
 
       {/* Mensagem se não houver dados */}
-      {designacoes.length === 0 && discursos.length === 0 && assistenciaQuinta.length === 0 && assistenciaDomingo.length === 0 && (
+      {designacoes.length === 0 && discursos.length === 0 && assistenciaQuinta.length === 0 && assistenciaFimDeSemana.length === 0 && (
         <div className="text-center py-12">
           <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
           <p className="text-muted-foreground">Nenhuma informação cadastrada para {mesAtual.label}</p>

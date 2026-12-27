@@ -145,7 +145,7 @@ const impressaoGroup: MenuGroup = {
 export function AdminSidebar() {
   const pathname = usePathname()
   const baseId = useId()
-  const [openGroups, setOpenGroups] = useState<string[]>(["Publicadores", "Cadastros", "Impressão", "Visualização"])
+  const [openGroups, setOpenGroups] = useState<string[]>(["Publicadores", "Cadastros", "Impressão", "Consultas"])
   const [stats, setStats] = useState({
     totalPublicadores: 0,
     totalAnciaos: 0,

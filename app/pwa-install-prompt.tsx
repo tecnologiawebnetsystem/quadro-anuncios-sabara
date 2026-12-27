@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { Download, MonitorDown, Share2, X } from 'lucide-react'
 
 interface BeforeInstallPromptEvent extends Event {
@@ -9,6 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function PwaInstallPrompt() {
+  const pathname = usePathname()
   const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null)
   const [visible, setVisible] = useState(false)
   const [ios, setIos] = useState(false)
@@ -66,7 +68,7 @@ export function PwaInstallPrompt() {
     return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
   }, [])
 
-  if (!visible) return null
+  if (!visible || pathname !== '/login') return null
 
   const dismiss = () => {
     sessionStorage.setItem('pwa-install-dismissed', '1')

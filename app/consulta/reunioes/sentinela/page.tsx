@@ -70,6 +70,7 @@ export default function ConsultaSentinelaPage() {
   const [paragrafos, setParagrafos] = useState<Paragrafo[]>([])
   const [loading, setLoading] = useState(true)
   const [estudoAtivo, setEstudoAtivo] = useState(0)
+  const [edicaoExibida, setEdicaoExibida] = useState<{ mes: number; ano: number } | null>(null)
   const { syncTrigger } = useSync()
 
   const supabase = createClient()
@@ -78,12 +79,27 @@ export default function ConsultaSentinelaPage() {
     setLoading(true)
     try {
       // Buscar mês
-      const { data: mes } = await supabase
+      const { data: mesSelecionado } = await supabase
         .from("sentinela_meses")
-        .select("id")
+        .select("id, mes, ano")
         .eq("mes", mesAtual)
         .eq("ano", anoAtual)
-        .single()
+        .maybeSingle()
+
+      // Sem edição no mês selecionado: exibir a edição mais recente cadastrada
+      let mes = mesSelecionado
+      if (!mes) {
+        const { data: ultimaEdicao } = await supabase
+          .from("sentinela_meses")
+          .select("id, mes, ano")
+          .order("ano", { ascending: false })
+          .order("mes", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        mes = ultimaEdicao ?? null
+      }
+
+      setEdicaoExibida(mes ? { mes: mes.mes, ano: mes.ano } : null)
 
       if (mes) {
         // Carregar estudos do mês
@@ -239,6 +255,13 @@ export default function ConsultaSentinelaPage() {
             </Button>
           </div>
         </section>
+
+        {edicaoExibida && (edicaoExibida.mes !== mesAtual || edicaoExibida.ano !== anoAtual) && (
+          <section className="rounded-2xl border border-[#e9a72f]/40 bg-[#fff7e6] p-4 text-sm text-[#4d3a12] shadow-sm" role="status">
+            Não há edição cadastrada para {meses.find((m) => m.valor === mesAtual)?.nome} {anoAtual}. Exibindo a edição mais recente:{" "}
+            <strong>{meses.find((m) => m.valor === edicaoExibida.mes)?.nome} {edicaoExibida.ano}</strong>.
+          </section>
+        )}
 
       {loading ? (
         <div className="text-center text-zinc-500 py-12">Carregando...</div>
