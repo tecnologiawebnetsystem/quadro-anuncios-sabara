@@ -117,20 +117,29 @@ export default function ProgramacaoCongregacaoPage() {
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`
   }
 
+  // Reunião de meio de semana: quinta até 2026, quarta a partir de janeiro de 2027.
+  // Reunião pública: domingo até 2026, sábado a partir de janeiro de 2027.
+  const calendarioNovo = anoAtual >= 2027
+  const diaMeioSemana = calendarioNovo ? "QUARTA" : "QUINTA"
+  const diaFimSemana = calendarioNovo ? "SÁBADO" : "DOMINGO"
+
   const gerarDatasDoMes = () => {
     const datas: { data: string; dia_semana: string }[] = []
     const primeiroDia = new Date(anoAtual, mesAtual - 1, 1)
     const ultimoDia = new Date(anoAtual, mesAtual, 0)
+    const diaSemanaMeio = calendarioNovo ? 3 : 4
+    const diaSemanaFim = calendarioNovo ? 6 : 0
     for (let d = new Date(primeiroDia); d <= ultimoDia; d.setDate(d.getDate() + 1)) {
       const diaSemana = d.getDay()
-      if (diaSemana === 4) datas.push({ data: d.toISOString().split("T")[0], dia_semana: "QUINTA" })
-      else if (diaSemana === 0) datas.push({ data: d.toISOString().split("T")[0], dia_semana: "DOMINGO" })
+      const data = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+      if (diaSemana === diaSemanaMeio) datas.push({ data, dia_semana: diaMeioSemana })
+      else if (diaSemana === diaSemanaFim) datas.push({ data, dia_semana: diaFimSemana })
     }
     return datas
   }
 
   const datasDoMes = gerarDatasDoMes()
-  const domingos = datasDoMes.filter((data) => data.dia_semana === "DOMINGO")
+  const diasReuniaoPublica = datasDoMes.filter((data) => data.dia_semana === diaFimSemana)
   const tecnicas = programacao?.tecnicas ?? []
   const reuniaoPublica = programacao?.designacoes ?? []
   const discursos = programacao?.discursos ?? []
@@ -144,12 +153,12 @@ export default function ProgramacaoCongregacaoPage() {
       som_nome: null, microvolante_palco: null,
     }
   )
-  const designacoesReuniaoPublica = domingos.map(({ data }) =>
+  const designacoesReuniaoPublica = diasReuniaoPublica.map(({ data }) =>
     reuniaoPublica.find((designacao) => designacao.data === data) || {
       id: `temp-${data}`, data, presidente_nome: null, leitor_sentinela_nome: null,
     }
   )
-  const arranjoDiscursos = domingos.map(({ data }) => {
+  const arranjoDiscursos = diasReuniaoPublica.map(({ data }) => {
     const discurso = discursos.find((item) => item.data === data)
     const status = reuniaoPublica.find((item) => item.data === data)
     return {
@@ -269,8 +278,11 @@ const PrintProgramacao = forwardRef<HTMLDivElement, PrintProgramacaoProps>(
       return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`
     }
 
-    const assistenciasQuintas = assistencias.filter((a) => a.dia_semana.trim().toUpperCase() === "QUINTA")
-    const assistenciasDomingos = assistencias.filter((a) => a.dia_semana.trim().toUpperCase() === "DOMINGO")
+    const normalizarDia = (dia: string) => dia.trim().toUpperCase()
+    const assistenciasMeioSemana = assistencias.filter((a) => ["QUARTA", "QUINTA"].includes(normalizarDia(a.dia_semana)))
+    const assistenciasFimSemana = assistencias.filter((a) => ["SÁBADO", "SABADO", "DOMINGO"].includes(normalizarDia(a.dia_semana)))
+    const tituloMeioSemana = normalizarDia(assistenciasMeioSemana[0]?.dia_semana || (ano >= 2027 ? "QUARTA" : "QUINTA"))
+    const tituloFimSemana = normalizarDia(assistenciasFimSemana[0]?.dia_semana || (ano >= 2027 ? "SÁBADO" : "DOMINGO"))
 
     const cell = (extra?: React.CSSProperties): React.CSSProperties => ({
       border: "1px solid #d1d5db",
@@ -339,14 +351,15 @@ const PrintProgramacao = forwardRef<HTMLDivElement, PrintProgramacaoProps>(
             <tbody>
               {designacoesTecnicas.map((d) => {
                 const diaSem = new Date(d.data + "T12:00:00").getDay()
-                const isQui = diaSem === 4
-                const isDom = diaSem === 0
+                const isMeioSemana = diaSem === 3 || diaSem === 4
+                const isFimSemana = diaSem === 6 || diaSem === 0
+                const siglaDia = diaSem === 3 ? "QUA" : diaSem === 4 ? "QUI" : diaSem === 6 ? "SÁB" : diaSem === 0 ? "DOM" : "—"
                 return (
-                <tr key={d.data} style={{ backgroundColor: isDom ? "#f9fafb" : "white" }}>
+                <tr key={d.data} style={{ backgroundColor: isFimSemana ? "#f9fafb" : "white" }}>
                   <td style={cell({ fontWeight: "bold", whiteSpace: "nowrap" })}>
                     <span style={{
                       display: "inline-block",
-                      backgroundColor: isQui ? "#2563eb" : isDom ? "#16a34a" : "#6b7280",
+                      backgroundColor: isMeioSemana ? "#2563eb" : isFimSemana ? "#16a34a" : "#6b7280",
                       color: "white",
                       borderRadius: "3px",
                       padding: "1px 4px",
@@ -355,7 +368,7 @@ const PrintProgramacao = forwardRef<HTMLDivElement, PrintProgramacaoProps>(
                       marginRight: "5px",
                       verticalAlign: "middle",
                     }}>
-                      {isQui ? "QUI" : isDom ? "DOM" : "—"}
+                      {siglaDia}
                     </span>
                     {formatarData(d.data)}
                   </td>
@@ -449,10 +462,10 @@ const PrintProgramacao = forwardRef<HTMLDivElement, PrintProgramacaoProps>(
           <div style={headerBar("#374151")}>Assistência às Reuniões — {mesNome}</div>
           <div style={{ padding: "8px", backgroundColor: "#f9fafb", borderRadius: "0 0 4px 4px", border: "1px solid #d1d5db", borderTop: "none" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              {/* Quinta */}
-              <PrintTabelaAssistencia titulo="QUINTA" registros={assistenciasQuintas} formatarData={formatarData} />
-              {/* Domingo */}
-              <PrintTabelaAssistencia titulo="DOMINGO" registros={assistenciasDomingos} formatarData={formatarData} />
+              {/* Meio de semana */}
+              <PrintTabelaAssistencia titulo={tituloMeioSemana} registros={assistenciasMeioSemana} formatarData={formatarData} />
+              {/* Fim de semana */}
+              <PrintTabelaAssistencia titulo={tituloFimSemana} registros={assistenciasFimSemana} formatarData={formatarData} />
             </div>
           </div>
         </div>
