@@ -205,6 +205,7 @@ export default function ImpressaoServicoCampoPage() {
                 campoCartas={campoCartas}
                 sabadosManha={sabadosManha}
                 sabadosTarde={sabadosTarde}
+                mostrarSabadosTarde={true}
                 campoDomingo={campoDomingo}
                 visitasSupServico={visitasSupServico}
                 segundoDomingo={segundoDomingo}
@@ -221,6 +222,7 @@ export default function ImpressaoServicoCampoPage() {
                 campoCartas={campoCartas}
                 sabadosManha={sabadosManha}
                 sabadosTarde={sabadosTarde}
+                mostrarSabadosTarde={false}
                 campoDomingo={campoDomingo}
                 visitasSupServico={visitasSupServico}
                 segundoDomingo={segundoDomingo}
@@ -241,13 +243,14 @@ interface PrintServicoCampoProps {
   campoCartas: CampoCartas[]
   sabadosManha: CampoSabado[]
   sabadosTarde: CampoSabado[]
+  mostrarSabadosTarde: boolean
   campoDomingo: CampoDomingo[]
   visitasSupServico: VisitaSupServico[]
   segundoDomingo: string | null
 }
 
 const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
-  ({ mesLabel, semanaOrdenada, campoCartas, sabadosManha, sabadosTarde, campoDomingo, visitasSupServico, segundoDomingo }, ref) => {
+  ({ mesLabel, semanaOrdenada, campoCartas, sabadosManha, sabadosTarde, mostrarSabadosTarde, campoDomingo, visitasSupServico, segundoDomingo }, ref) => {
     // Conta quantas seções temos para distribuir o espaço
     const totalSecoes = [
       semanaOrdenada.length > 0,
@@ -398,7 +401,7 @@ const PrintServicoCampo = forwardRef<HTMLDivElement, PrintServicoCampoProps>(
           )}
 
           {/* SÁBADOS TARDE */}
-          {sabadosTarde.length > 0 && (
+          {mostrarSabadosTarde && sabadosTarde.length > 0 && (
             <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
               <div style={headerBar("#15803d")}>Dirigentes de Campo aos Sábados — Tarde</div>
               <table style={{ borderCollapse: "collapse", width: "100%", flex: 1 }}>
