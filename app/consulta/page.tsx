@@ -120,8 +120,17 @@ const diaSemanaMap: Record<number, string> = {
 // Menu de navegação rápida - organizado por categoria
 const menuSections = [
   {
+    title: "Reuniões",
+    items: [
+      { title: "Vida e Ministério", description: "Programação semanal", href: "/consulta/reunioes/vida-ministerio", icon: Gem, color: "bg-blue-600" },
+      { title: "Estudo Sentinela", description: "Dirigentes e leitores", href: "/consulta/reunioes/sentinela", icon: BookMarked, color: "bg-purple-600" },
+      { title: "Reuniões Públicas", description: "Discursos e assistência", href: "/consulta/reunioes-publicas", icon: Mic, color: "bg-amber-600" },
+    ]
+  },
+  {
     title: "Escalas",
     items: [
+      { title: "Serviço de Campo", description: "Dirigentes de campo", href: "/consulta/servico-campo", icon: MapPin, color: "bg-green-600" },
     ]
   },
   {
