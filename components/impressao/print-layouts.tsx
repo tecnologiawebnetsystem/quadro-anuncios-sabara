@@ -1749,7 +1749,7 @@ export const PrintProgramacaoCongregacao = forwardRef<HTMLDivElement, Programaca
 PrintProgramacaoCongregacao.displayName = "PrintProgramacaoCongregacao"
 
 // =====================================
-// ROTEIRO DO PRESIDENTE (QUINTA-FEIRA)
+// ROTEIRO DO PRESIDENTE (REUNIÃO DE MEIO DE SEMANA)
 // =====================================
 interface RoteiroPresidenteProps {
   mes: number
@@ -1795,6 +1795,11 @@ export const PrintRoteiroPresidente = forwardRef<HTMLDivElement, RoteiroPresiden
           const vida = partesSemanais.filter(p => p.secao === "vida").sort((a, b) => a.ordem - b.ordem)
           const oracaoFinal = vida.find(p => p.oracao_final_nome)
 
+          // Reunião de meio de semana: quinta até 2026, quarta a partir de 2027.
+          const quartaSemana = new Date(semana.data_inicio + "T12:00:00")
+          quartaSemana.setDate(quartaSemana.getDate() + ((3 - quartaSemana.getDay() + 7) % 7))
+          const diaReuniao = quartaSemana.getFullYear() >= 2027 ? "Quarta-feira" : "Quinta-feira"
+
           // Índice global de cada parte
           let numGlobal = 0
           const getNum = () => { numGlobal++; return numGlobal }
@@ -1828,7 +1833,7 @@ export const PrintRoteiroPresidente = forwardRef<HTMLDivElement, RoteiroPresiden
                   Parque Sabará — Taubaté SP
                 </div>
                 <div style={{ fontSize: "13px", fontWeight: "bold", color: "#111827", textAlign: "right" }}>
-                  Roteiro do Presidente — Quinta-feira
+                  Roteiro do Presidente — {diaReuniao}
                 </div>
               </div>
 

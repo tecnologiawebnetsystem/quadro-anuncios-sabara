@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Calendar, Clock, Mail, Sun, MapPin, Users } 
 import Link from "next/link"
 import { useSync } from "@/lib/contexts/sync-context"
 import { createClient } from "@/lib/supabase/client"
+import { mesesDisponiveis as meses } from "@/lib/meses"
 
 interface CampoSemana {
   id: string
@@ -47,21 +48,6 @@ interface CampoDomingo {
   motivo: string | null
   tipo: "individual" | "grupo" | "salao" | "nao_tera"
 }
-
-const meses = [
-  { valor: "2026-01", label: "Janeiro 2026" },
-  { valor: "2026-02", label: "Fevereiro 2026" },
-  { valor: "2026-03", label: "Março 2026" },
-  { valor: "2026-04", label: "Abril 2026" },
-  { valor: "2026-05", label: "Maio 2026" },
-  { valor: "2026-06", label: "Junho 2026" },
-  { valor: "2026-07", label: "Julho 2026" },
-  { valor: "2026-08", label: "Agosto 2026" },
-  { valor: "2026-09", label: "Setembro 2026" },
-  { valor: "2026-10", label: "Outubro 2026" },
-  { valor: "2026-11", label: "Novembro 2026" },
-  { valor: "2026-12", label: "Dezembro 2026" },
-]
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {
