@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SeletorPublicador, type Publicador } from "@/components/reuniao/seletor-publicador"
+import { mesesDisponiveis } from "@/lib/meses"
 import { toast } from "sonner"
 import useSWR from "swr"
 
@@ -74,22 +75,6 @@ const diasSemana = [
 const periodos = [
   { value: "manha", label: "Manhã" },
   { value: "tarde", label: "Tarde" },
-]
-
-const mesesDisponiveis = [
-
-  { valor: "2026-01", label: "Janeiro 2026" },
-  { valor: "2026-02", label: "Fevereiro 2026" },
-  { valor: "2026-03", label: "Março 2026" },
-  { valor: "2026-04", label: "Abril 2026" },
-  { valor: "2026-05", label: "Maio 2026" },
-  { valor: "2026-06", label: "Junho 2026" },
-  { valor: "2026-07", label: "Julho 2026" },
-  { valor: "2026-08", label: "Agosto 2026" },
-  { valor: "2026-09", label: "Setembro 2026" },
-  { valor: "2026-10", label: "Outubro 2026" },
-  { valor: "2026-11", label: "Novembro 2026" },
-  { valor: "2026-12", label: "Dezembro 2026" },
 ]
 
 // Calcular índice do mês atual baseado na data do sistema

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Calendar, Users, Mic, BookOpen, BarChart3 } from
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { createClient } from "@/lib/supabase/client"
 import { useSync } from "@/lib/contexts/sync-context"
+import { mesesDisponiveis as meses } from "@/lib/meses"
 
 // Tipos
 interface DesignacaoReuniao {
@@ -36,20 +37,7 @@ interface AssistenciaReuniao {
   total: number
 }
 
-const mesesDisponiveis = [
-  { value: "2026-01", label: "Janeiro 2026" },
-  { value: "2026-02", label: "Fevereiro 2026" },
-  { value: "2026-03", label: "Março 2026" },
-  { value: "2026-04", label: "Abril 2026" },
-  { value: "2026-05", label: "Maio 2026" },
-  { value: "2026-06", label: "Junho 2026" },
-  { value: "2026-07", label: "Julho 2026" },
-  { value: "2026-08", label: "Agosto 2026" },
-  { value: "2026-09", label: "Setembro 2026" },
-  { value: "2026-10", label: "Outubro 2026" },
-  { value: "2026-11", label: "Novembro 2026" },
-  { value: "2026-12", label: "Dezembro 2026" },
-]
+const mesesDisponiveis = meses.map(({ valor, label }) => ({ value: valor, label }))
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight, Wrench, Users, Mic, Volume2, Calendar } from "lucide-react"
 import { useSync } from "@/lib/contexts/sync-context"
+import { mesesDisponiveis as meses } from "@/lib/meses"
 
 interface EquipeTecnica {
   id: string
@@ -19,21 +20,6 @@ interface EquipeTecnica {
   microvolante_palco: 1 | 2 | null
   som_nome: string | null
 }
-
-const meses = [
-  { valor: "2026-01", label: "Janeiro 2026" },
-  { valor: "2026-02", label: "Fevereiro 2026" },
-  { valor: "2026-03", label: "Março 2026" },
-  { valor: "2026-04", label: "Abril 2026" },
-  { valor: "2026-05", label: "Maio 2026" },
-  { valor: "2026-06", label: "Junho 2026" },
-  { valor: "2026-07", label: "Julho 2026" },
-  { valor: "2026-08", label: "Agosto 2026" },
-  { valor: "2026-09", label: "Setembro 2026" },
-  { valor: "2026-10", label: "Outubro 2026" },
-  { valor: "2026-11", label: "Novembro 2026" },
-  { valor: "2026-12", label: "Dezembro 2026" },
-]
 
 // Calcular índice do mês atual baseado na data do sistema
 function calcularIndiceMesAtual(): number {

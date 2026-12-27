@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, forwardRef } from "react"
 import { ArrowLeft, ArrowRight, MapPin, Loader2 } from "lucide-react"
 import useSWR from "swr"
 import { PrintActionButtons } from "@/components/impressao/print-action-buttons"
+import { mesesDisponiveis as meses } from "@/lib/meses"
 import "@/app/impressao/print-styles.css"
 
 // ---------- Tipos ----------
@@ -66,21 +67,6 @@ interface DadosServicoCampoImpressao {
 }
 
 // ---------- Constantes ----------
-const meses = [
-  { valor: "2026-01", label: "Janeiro 2026" },
-  { valor: "2026-02", label: "Fevereiro 2026" },
-  { valor: "2026-03", label: "Março 2026" },
-  { valor: "2026-04", label: "Abril 2026" },
-  { valor: "2026-05", label: "Maio 2026" },
-  { valor: "2026-06", label: "Junho 2026" },
-  { valor: "2026-07", label: "Julho 2026" },
-  { valor: "2026-08", label: "Agosto 2026" },
-  { valor: "2026-09", label: "Setembro 2026" },
-  { valor: "2026-10", label: "Outubro 2026" },
-  { valor: "2026-11", label: "Novembro 2026" },
-  { valor: "2026-12", label: "Dezembro 2026" },
-]
-
 const ordemDias = ["segunda", "terca", "quarta", "quinta", "sexta"]
 const diasSemanaLabel: Record<string, string> = {
   segunda: "Segunda-feira",
