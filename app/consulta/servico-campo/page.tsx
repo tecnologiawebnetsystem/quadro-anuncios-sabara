@@ -154,7 +154,6 @@ export default function ConsultaServicoCampoPage() {
 
   // Agrupar sábados por período
   const sabadosManha = campoSabado.filter(s => s.periodo === "manha")
-  const sabadosTarde = campoSabado.filter(s => s.periodo === "tarde")
 
   // Ordenar dias da semana
   const ordemDias = ["segunda", "terca", "quarta", "quinta", "sexta"]
@@ -311,33 +310,6 @@ export default function ConsultaServicoCampoPage() {
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {sabadosManha.map((item) => (
-                      <div key={item.id} className="p-3 rounded-lg bg-zinc-800/50 text-center">
-                        <div className="text-xs text-zinc-400 mb-1">{formatarData(item.data)} - {item.horario}</div>
-                        <div className="text-sm font-medium text-white">{item.dirigente_nome}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* DIRIGENTES DE SÁBADO - TARDE */}
-            <Card className="bg-zinc-900/50 border-zinc-800">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base font-medium text-white flex items-center gap-2">
-                  <Sun className="h-5 w-5 text-purple-500" />
-                  Dirigentes de Campo aos Sábados - Tarde
-                  {sabadosTarde.length > 0 && (
-                    <span className="text-sm font-normal text-zinc-400">({sabadosTarde[0]?.horario || "16:45"}h)</span>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {sabadosTarde.length === 0 ? (
-                  <p className="text-zinc-500 text-sm text-center py-4">Nenhum dirigente cadastrado</p>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {sabadosTarde.map((item) => (
                       <div key={item.id} className="p-3 rounded-lg bg-zinc-800/50 text-center">
                         <div className="text-xs text-zinc-400 mb-1">{formatarData(item.data)} - {item.horario}</div>
                         <div className="text-sm font-medium text-white">{item.dirigente_nome}</div>
