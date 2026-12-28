@@ -44,6 +44,10 @@
   --destructive: oklch(0.52 0.22 28);
   --destructive-foreground: oklch(0.98 0 0);
 
+  /* Cores de texto para nomes de funções sobre cartões azuis */
+  --role-dirigente: oklch(0.84 0.115 25);
+  --role-auxiliar: oklch(0.86 0.085 235);
+
   --border: oklch(0.48 0.09 248);
   --input: oklch(0.42 0.08 248);
   --ring: oklch(0.45 0.13 248);
@@ -135,6 +139,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-role-dirigente: var(--role-dirigente);
+  --color-role-auxiliar: var(--role-auxiliar);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

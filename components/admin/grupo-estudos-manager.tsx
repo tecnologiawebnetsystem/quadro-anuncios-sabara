@@ -542,9 +542,9 @@ export function GrupoEstudosManager() {
                             <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 opacity-50 group-hover:opacity-100" />
                             <span
                               className={`truncate text-sm select-none ${publicador.is_lider
-                                  ? "font-bold text-destructive"
+                                  ? "font-bold text-role-dirigente"
                                   : publicador.is_auxiliar
-                                    ? "font-semibold text-primary"
+                                    ? "font-semibold text-role-auxiliar"
                                     : ""
                                 }`}
                             >
@@ -586,7 +586,7 @@ export function GrupoEstudosManager() {
                       {publicadoresGrupo.length === 0 && (
                         <div className="py-8 text-center text-muted-foreground text-sm">
                           {isDragOver ? (
-                            <span className="text-primary font-medium">Solte aqui para adicionar</span>
+                            <span className="text-role-auxiliar font-medium">Solte aqui para adicionar</span>
                           ) : (
                             "Arraste publicadores para cá"
                           )}
