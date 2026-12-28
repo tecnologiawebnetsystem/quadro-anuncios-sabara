@@ -183,7 +183,6 @@ export default function ImpressaoServicoCampoPage() {
             {/* Preview na tela */}
             <div className="print:hidden rounded-xl border border-border bg-card p-6">
               <PrintServicoCampo
-                ref={printRef}
                 mesNome={mesNome}
                 mesLabel={mes.label}
                 semanaOrdenada={semanaOrdenada}
