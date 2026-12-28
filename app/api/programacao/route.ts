@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
           .select("*")
           .eq("mes", mes)
           .eq("data", data)
+          .neq("periodo", "tarde")
           .order("horario", { ascending: true })
       : Promise.resolve({ data: [] }),
 
