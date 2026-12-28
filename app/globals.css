@@ -48,6 +48,10 @@
   --role-dirigente: oklch(0.84 0.115 25);
   --role-auxiliar: oklch(0.86 0.085 235);
 
+  /* Cores dos selos de designação (Ancião, Servo Ministerial) sobre fundo azul */
+  --badge-anciao: oklch(0.87 0.105 80);
+  --badge-servo: oklch(0.86 0.085 235);
+
   --border: oklch(0.48 0.09 248);
   --input: oklch(0.42 0.08 248);
   --ring: oklch(0.45 0.13 248);
@@ -141,6 +145,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-role-dirigente: var(--role-dirigente);
   --color-role-auxiliar: var(--role-auxiliar);
+  --color-badge-anciao: var(--badge-anciao);
+  --color-badge-servo: var(--badge-servo);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
