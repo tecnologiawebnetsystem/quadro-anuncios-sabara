@@ -309,12 +309,12 @@ export function PublicadoresList({ filtro, titulo }: PublicadoresListProps) {
                     {/* Mobile badges */}
                     <div className="flex flex-wrap gap-1 mt-1 sm:hidden">
                       {publicador.anciao && (
-                        <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/30">
+                        <Badge variant="outline" className="text-xs bg-badge-anciao/15 text-badge-anciao border-badge-anciao/40">
                           Ancião
                         </Badge>
                       )}
                       {publicador.servoMinisterial && (
-                        <Badge variant="outline" className="text-xs bg-accent/10 text-accent border-accent/30">
+                        <Badge variant="outline" className="text-xs bg-badge-servo/15 text-badge-servo border-badge-servo/40">
                           Servo
                         </Badge>
                       )}
@@ -326,12 +326,12 @@ export function PublicadoresList({ filtro, titulo }: PublicadoresListProps) {
                   <TableCell className="hidden sm:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {publicador.anciao && (
-                        <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
+                        <Badge variant="outline" className="bg-badge-anciao/15 text-badge-anciao border-badge-anciao/40">
                           Ancião
                         </Badge>
                       )}
                       {publicador.servoMinisterial && (
-                        <Badge variant="outline" className="bg-accent/10 text-accent border-accent/30">
+                        <Badge variant="outline" className="bg-badge-servo/15 text-badge-servo border-badge-servo/40">
                           Servo Ministerial
                         </Badge>
                       )}
